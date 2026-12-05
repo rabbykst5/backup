@@ -161,7 +161,7 @@
       .today-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
       .today-name { overflow: hidden; font-size: .83rem; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
       .today-time { color: var(--text-secondary); font-size: .68rem; white-space: nowrap; }
-      .toggle-pills { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+      .toggle-pills { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
       .pill {
         min-width: 0;
         padding: 6px 3px;
@@ -177,6 +177,7 @@
       .pill.active-code { border-color: rgba(59, 130, 246, .4); background: var(--blue-bg); color: #60a5fa; }
       .pill.active-db { border-color: rgba(245, 158, 11, .4); background: var(--amber-bg); color: #fbbf24; }
       .pill.active-git { border-color: rgba(16, 185, 129, .4); background: var(--green-bg); color: #34d399; }
+      .pill.active-files { border-color: rgba(99, 102, 241, .4); background: rgba(99, 102, 241, .16); color: #a5b4fc; }
       .pill:disabled { opacity: .5; cursor: wait; }
 
       .matrix-card { padding: 0; overflow: hidden; }
@@ -308,7 +309,7 @@
           <div class="kpi-icon" style="background:var(--green-bg);color:var(--green)" aria-hidden="true">✓</div>
         </div>
         <div class="card kpi-card">
-          <div><div class="kpi-label">আজ বাকি</div><div class="kpi-value" id="kpiTodayPending" style="color:var(--amber)">0</div><div class="kpi-sub">তিনটি কাজই সম্পন্ন হয়নি</div></div>
+          <div><div class="kpi-label">আজ বাকি</div><div class="kpi-value" id="kpiTodayPending" style="color:var(--amber)">0</div><div class="kpi-sub">চারটি কাজই সম্পন্ন হয়নি</div></div>
           <div class="kpi-icon" style="background:var(--amber-bg);color:var(--amber)" aria-hidden="true">◷</div>
         </div>
         <div class="card kpi-card">
@@ -325,7 +326,7 @@
         <div class="section-header">
           <div>
             <div class="section-title">আজকের দ্রুত চেক-ইন <span class="brand-sub">(এক ক্লিকে সংরক্ষণ)</span></div>
-            <div class="section-desc">প্রতিটি সাইটের Code, DB বা GitHub বাটনে চাপলে Google Sheet-এ সাথে সাথে সেভ হবে।</div>
+            <div class="section-desc">প্রতিটি সাইটের Code, DB, Files বা GitHub বাটনে চাপলে Google Sheet-এ সাথে সাথে সেভ হবে।</div>
           </div>
           <button id="jumpToToday" class="btn btn-outline" type="button" disabled>আজকের তারিখ</button>
         </div>
@@ -336,7 +337,7 @@
         <div class="matrix-heading">
           <div>
             <div class="section-title" id="matrixHeading">মাসিক ব্যাকআপ ক্যালেন্ডার</div>
-            <div class="section-desc">তারিখের ঘরে চাপ দিয়ে Source Code, Database, GitHub Push ও নোট পরিবর্তন করুন।</div>
+            <div class="section-desc">তারিখের ঘরে চাপ দিয়ে Source Code, Database, Website Files, GitHub Push ও নোট পরিবর্তন করুন।</div>
           </div>
           <div class="legend" aria-label="স্ট্যাটাস চিহ্ন">
             <span class="legend-item"><i class="swatch" style="background:var(--green)"></i> সব সম্পন্ন</span>
@@ -358,7 +359,7 @@
         <div class="section-header">
           <div>
             <div class="section-title">ব্যাকআপের বিস্তারিত লগ</div>
-            <div class="section-desc">নির্বাচিত মাসের সাইটভিত্তিক Source Code, Database ও GitHub Push-এর ইতিহাস।</div>
+            <div class="section-desc">নির্বাচিত মাসের সাইটভিত্তিক Code, Database, Website Files ও GitHub Push-এর ইতিহাস।</div>
           </div>
           <select id="projectFilter" aria-label="প্রজেক্ট অনুযায়ী ফিল্টার" disabled>
             <option value="ALL">সব ওয়েবসাইট</option>
@@ -366,7 +367,7 @@
         </div>
         <div class="table-wrapper">
           <table class="log-table">
-            <thead><tr><th>তারিখ</th><th>সময়</th><th>প্রজেক্ট / সাইট</th><th>Source Code</th><th>Database</th><th>GitHub Push</th><th>নোট</th></tr></thead>
+            <thead><tr><th>তারিখ</th><th>সময়</th><th>প্রজেক্ট / সাইট</th><th>Source Code</th><th>Database</th><th>Website Files</th><th>GitHub Push</th><th>নোট</th></tr></thead>
             <tbody id="activityBody"></tbody>
           </table>
           <div id="activityEmpty" class="empty" hidden>এই মাসে এখনো কোনো ব্যাকআপ এন্ট্রি নেই।</div>
@@ -376,7 +377,7 @@
       <section class="workflow">
         <div>
           <h2>ব্যাকআপ ও GitHub workflow</h2>
-          <p>Source Code ও Database ব্যাকআপ নিয়ে তারপর GitHub-এ push করুন। প্রতিটি ধাপ শেষ হলে এখানে টিক দিন; CSV ডাউনলোড করে মাসিক হিসাবও রেখে দিতে পারবেন।</p>
+          <p>Source Code, Database ও Website Files ব্যাকআপ নিয়ে তারপর GitHub-এ push করুন। প্রতিটি ধাপ শেষ হলে এখানে টিক দিন; CSV ডাউনলোড করে মাসিক হিসাবও রেখে দিতে পারবেন।</p>
         </div>
       </section>
     </main>
@@ -390,6 +391,7 @@
         <div class="check-list">
           <label class="check-row"><span>Source Code (কোড ব্যাকআপ)</span><input id="modalSourceCode" type="checkbox"></label>
           <label class="check-row"><span>Database (ডাটাবেস ব্যাকআপ)</span><input id="modalDatabase" type="checkbox"></label>
+          <label class="check-row"><span>Website Files (ওয়েবসাইট ফাইল ব্যাকআপ)</span><input id="modalWebsiteFiles" type="checkbox"></label>
           <label class="check-row"><span>GitHub Push</span><input id="modalGithubPush" type="checkbox"></label>
         </div>
         <label class="form-label" for="modalNotes">নোট (ঐচ্ছিক)</label>
@@ -617,7 +619,7 @@
       }
 
       function isComplete(row) {
-        return !!(row && row.sourceCode && row.database && row.githubPush);
+        return !!(row && row.sourceCode && row.database && row.websiteFiles && row.githubPush);
       }
 
       function showToast(message, isError) {
@@ -741,6 +743,7 @@
           [
             { field: 'sourceCode', label: 'Code', active: 'active-code' },
             { field: 'database', label: 'DB', active: 'active-db' },
+            { field: 'websiteFiles', label: 'Files', active: 'active-files' },
             { field: 'githubPush', label: 'GitHub', active: 'active-git' },
           ].forEach(function (choice) {
             var button = document.createElement('button');
@@ -762,6 +765,7 @@
           website: site,
           sourceCode: false,
           database: false,
+          websiteFiles: false,
           githubPush: false,
           notes: '',
         };
@@ -770,6 +774,7 @@
           website: site,
           sourceCode: previous.sourceCode,
           database: previous.database,
+          websiteFiles: previous.websiteFiles,
           githubPush: previous.githubPush,
           notes: previous.notes || '',
         };
@@ -784,6 +789,7 @@
               website: entry.website,
               sourceCode: entry.sourceCode,
               database: entry.database,
+              websiteFiles: entry.websiteFiles,
               githubPush: entry.githubPush,
               notes: entry.notes,
               updatedAt: result.updatedAt,
@@ -803,7 +809,12 @@
       }
 
       function fieldLabel(field) {
-        return { sourceCode: 'Source Code', database: 'Database', githubPush: 'GitHub Push' }[field];
+        return {
+          sourceCode: 'Source Code',
+          database: 'Database',
+          websiteFiles: 'Website Files',
+          githubPush: 'GitHub Push',
+        }[field];
       }
 
       function renderMatrix() {
@@ -870,14 +881,14 @@
       }
 
       function statusClass(entry) {
-        if (!entry || (!entry.sourceCode && !entry.database && !entry.githubPush)) return 'chip-empty';
+        if (!entry || (!entry.sourceCode && !entry.database && !entry.websiteFiles && !entry.githubPush)) return 'chip-empty';
         if (isComplete(entry)) return 'chip-full';
         if (entry.sourceCode && entry.database && !entry.githubPush) return 'chip-code-db';
         return 'chip-partial';
       }
 
       function statusText(entry) {
-        if (!entry || (!entry.sourceCode && !entry.database && !entry.githubPush)) return '—';
+        if (!entry || (!entry.sourceCode && !entry.database && !entry.websiteFiles && !entry.githubPush)) return '—';
         if (isComplete(entry)) return '✓ সব';
         if (entry.sourceCode && entry.database && !entry.githubPush) return 'Code+DB';
         return 'আংশিক';
@@ -887,6 +898,7 @@
         return [
           'Code ' + (entry && entry.sourceCode ? '✓' : '–'),
           'DB ' + (entry && entry.database ? '✓' : '–'),
+          'Files ' + (entry && entry.websiteFiles ? '✓' : '–'),
           'GitHub ' + (entry && entry.githubPush ? '✓' : '–'),
         ].join(' · ');
       }
@@ -896,6 +908,7 @@
         element('modalTitle').textContent = website + ' · ' + date;
         element('modalSourceCode').checked = false;
         element('modalDatabase').checked = false;
+        element('modalWebsiteFiles').checked = false;
         element('modalGithubPush').checked = false;
         element('modalNotes').value = '';
         element('saveModal').disabled = true;
@@ -924,6 +937,7 @@
       function setModalEntry(entry) {
         element('modalSourceCode').checked = !!entry.sourceCode;
         element('modalDatabase').checked = !!entry.database;
+        element('modalWebsiteFiles').checked = !!entry.websiteFiles;
         element('modalGithubPush').checked = !!entry.githubPush;
         element('modalNotes').value = entry.notes || '';
       }
@@ -940,6 +954,7 @@
           website: activeEntry.website,
           sourceCode: element('modalSourceCode').checked,
           database: element('modalDatabase').checked,
+          websiteFiles: element('modalWebsiteFiles').checked,
           githubPush: element('modalGithubPush').checked,
           notes: element('modalNotes').value,
         };
@@ -972,6 +987,7 @@
           appendTextCell(row, entry.website);
           appendBadgeCell(row, entry.sourceCode);
           appendBadgeCell(row, entry.database);
+          appendBadgeCell(row, entry.websiteFiles);
           appendBadgeCell(row, entry.githubPush);
           appendTextCell(row, entry.notes || '—');
           body.appendChild(row);
@@ -1002,13 +1018,14 @@
 
       function downloadCsv() {
         var month = element('reportMonth').value;
-        var data = [['Date', 'Website', 'Source Code', 'Database', 'GitHub Push', 'Notes', 'Updated At']];
+        var data = [['Date', 'Website', 'Source Code', 'Database', 'Website Files', 'GitHub Push', 'Notes', 'Updated At']];
         currentRows.forEach(function (row) {
           data.push([
             row.date,
             row.website,
             row.sourceCode ? 'Complete' : 'Pending',
             row.database ? 'Complete' : 'Pending',
+            row.websiteFiles ? 'Complete' : 'Pending',
             row.githubPush ? 'Complete' : 'Pending',
             row.notes,
             row.updatedAt,

@@ -9,6 +9,7 @@ const BACKUP_HEADERS = [
   'GitHub Push',
   'Notes',
   'Updated At',
+  'Website Files',
 ];
 const BACKUP_SITES = [
   'pos.rsbdsoft.com',
@@ -105,13 +106,15 @@ function setupBackupSheet() {
   if (sheet.getLastRow() === 0) {
     sheet.getRange(1, 1, 1, BACKUP_HEADERS.length).setValues([BACKUP_HEADERS]);
     sheet.setFrozenRows(1);
-    sheet.getRange(1, 1, 1, BACKUP_HEADERS.length)
-      .setFontWeight('bold')
-      .setBackground('#e8f0fe');
-    sheet.setColumnWidths(1, BACKUP_HEADERS.length, 150);
-    sheet.setColumnWidth(6, 280);
+  } else if (!sheet.getRange(1, BACKUP_HEADERS.length).getValue()) {
+    sheet.getRange(1, BACKUP_HEADERS.length).setValue(BACKUP_HEADERS[BACKUP_HEADERS.length - 1]);
   }
 
+  sheet.getRange(1, 1, 1, BACKUP_HEADERS.length)
+    .setFontWeight('bold')
+    .setBackground('#e8f0fe');
+  sheet.setColumnWidths(1, BACKUP_HEADERS.length, 150);
+  sheet.setColumnWidth(6, 280);
   sheet.getRange('A:A').setNumberFormat('@');
   getProjectsSheet_();
   return 'BackupLog and Projects sheets are ready.';
@@ -201,6 +204,7 @@ function getBackupEntry(date, website) {
         database: values[i][3] === true,
         githubPush: values[i][4] === true,
         notes: String(values[i][5] || ''),
+        websiteFiles: values[i][7] === true,
       };
     }
   }
@@ -242,6 +246,7 @@ function saveBackupEntry(entry) {
     entry.githubPush === true,
     notes,
     updatedAt,
+    entry.websiteFiles === true,
   ]]);
   sheet.getRange(targetRow, 1).setNumberFormat('@');
   sheet.getRange(targetRow, 7).setNumberFormat('yyyy-mm-dd hh:mm:ss');
@@ -265,6 +270,7 @@ function getMonthlyReport(month) {
   let sourceCodeCount = 0;
   let databaseCount = 0;
   let githubPushCount = 0;
+  let websiteFilesCount = 0;
   let completeCount = 0;
 
   for (let i = 1; i < values.length; i++) {
@@ -276,10 +282,12 @@ function getMonthlyReport(month) {
     const sourceCode = values[i][2] === true;
     const database = values[i][3] === true;
     const githubPush = values[i][4] === true;
+    const websiteFiles = values[i][7] === true;
     if (sourceCode) sourceCodeCount++;
     if (database) databaseCount++;
     if (githubPush) githubPushCount++;
-    if (sourceCode && database && githubPush) completeCount++;
+    if (websiteFiles) websiteFilesCount++;
+    if (sourceCode && database && githubPush && websiteFiles) completeCount++;
 
     rows.push({
       date: date,
@@ -287,6 +295,7 @@ function getMonthlyReport(month) {
       sourceCode: sourceCode,
       database: database,
       githubPush: githubPush,
+      websiteFiles: websiteFiles,
       notes: String(values[i][5] || ''),
       updatedAt: values[i][6] instanceof Date
         ? Utilities.formatDate(values[i][6], timezone, 'yyyy-MM-dd HH:mm')
@@ -305,6 +314,7 @@ function getMonthlyReport(month) {
       sourceCode: sourceCodeCount,
       database: databaseCount,
       githubPush: githubPushCount,
+      websiteFiles: websiteFilesCount,
       complete: completeCount,
     },
   };
@@ -330,6 +340,8 @@ function getBackupSheet_() {
   if (!sheet) {
     setupBackupSheet();
     sheet = spreadsheet.getSheetByName(BACKUP_SHEET_NAME);
+  } else if (!sheet.getRange(1, BACKUP_HEADERS.length).getValue()) {
+    sheet.getRange(1, BACKUP_HEADERS.length).setValue(BACKUP_HEADERS[BACKUP_HEADERS.length - 1]);
   }
   return sheet;
 }

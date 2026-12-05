@@ -1,6 +1,6 @@
 # Daily Website Backup Tracker
 
-GitHub Pages-এ tracker চালান; ডেটা আপনার Google Sheet-এ যাবে Apps Script-এর মাধ্যমে। Google Cloud OAuth, API key বা Picker লাগবে না। অ্যাপটি backup নিজে থেকে নেয় না—আপনি Code, DB ও GitHub-এর কাজ সম্পন্ন হলে এখানে চিহ্নিত করবেন।
+GitHub Pages-এ tracker চালান; ডেটা আপনার Google Sheet-এ যাবে Apps Script-এর মাধ্যমে। Google Cloud OAuth, API key বা Picker লাগবে না। অ্যাপটি backup নিজে থেকে নেয় না—আপনি Code, DB, Website Files ও GitHub-এর কাজ সম্পন্ন হলে এখানে চিহ্নিত করবেন।
 
 ## ১. Google Sheet-এর Apps Script আপডেট করুন
 
@@ -31,7 +31,7 @@ Apps Script iframe শুধু `https://rabbykst5.github.io` origin-এর requ
 
 ## ব্যবহার
 
-- **Code**, **DB** ও **GitHub** বোতামে চাপ দিয়ে প্রতিদিনের অবস্থা সংরক্ষণ করুন। একই তারিখ ও সাইটে আবার সংরক্ষণ করলে আগের entry আপডেট হবে।
+- **Code**, **DB**, **Files** ও **GitHub** বোতামে চাপ দিয়ে প্রতিদিনের অবস্থা সংরক্ষণ করুন। একই তারিখ ও সাইটে আবার সংরক্ষণ করলে আগের entry আপডেট হবে। পুরোনো `BackupLog`-এ `Website Files` কলামটি `setupBackupSheet` চালালে স্বয়ংক্রিয়ভাবে যোগ হবে।
 - মাস নির্বাচন করে ক্যালেন্ডার ও activity log দেখুন; **CSV ডাউনলোড** দিয়ে রিপোর্ট নামান।
 - **ওয়েবসাইট যোগ** থেকে নাম যোগ করুন। **ওয়েবসাইট ম্যানেজ** থেকে মুছলে নিশ্চিতকরণের পর সাইট ও তার backup history স্থায়ীভাবে মুছে যাবে।
 - `Projects` tab-এ থাকা সাইটের নামই tracker-এ দেখাবে।
