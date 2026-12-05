@@ -1,31 +1,59 @@
 # Daily Website Backup Tracker
 
-Google Sheet-এ তারিখ ও ওয়েবসাইট ধরে Source Code, Database এবং GitHub Push-এর ব্যাকআপ-অবস্থা রাখার Apps Script ওয়েব অ্যাপ। ডার্ক ড্যাশবোর্ডে এক ক্লিকে আজকের অবস্থা সেভ, মাসিক ক্যালেন্ডার ও বিস্তারিত লগ দেখা যায়। অ্যাপের **+ ওয়েবসাইট যোগ** বাটন থেকে নতুন সাইট যোগ করা যায়; নামটি Sheet-এর `Projects` ট্যাবে সংরক্ষিত হয়। **ওয়েবসাইট ম্যানেজ** থেকে delete করলে নিশ্চিতকরণের পর সাইট ও তার সব backup history স্থায়ীভাবে মুছে যায়। একই তারিখ ও ওয়েবসাইটে আবার সংরক্ষণ করলে আগের এন্ট্রিটি আপডেট হবে। মাস নির্বাচন করে CSV ডাউনলোড করা যাবে।
+GitHub Pages-এ চলা এই tracker Google Sheets-এ প্রতিদিনের Source Code, Database এবং GitHub Push backup-এর অবস্থা রাখে। ওয়েবসাইটের তালিকা যোগ/মুছতে, তারিখ ও মাস ধরে হিসাব দেখতে, এবং মাসিক CSV ডাউনলোড করতে পারবেন। কোনো backup নিজে থেকে নেয় না—কোনটি নেওয়া হয়েছে সেটি শুধু নথিভুক্ত করে।
 
-## আপনার সাইট/প্রজেক্টের তালিকা
+## ১. Google Sheet তৈরি করুন
 
-
-
-## Google Sheet ও ওয়েব অ্যাপ চালু করা
-
-1. Google Drive-এ নতুন Google Sheet তৈরি করুন, যেমন `Daily Backup Tracker`।
+1. একটি Google Sheet তৈরি করুন।
 2. Sheet খুলে **Extensions → Apps Script** নির্বাচন করুন।
-3. Apps Script-এর `Code.gs` ফাইলে এই repository-র [`Code.gs`](./Code.gs) কোড কপি করে Save করুন।
-4. Apps Script editor-এ **+ → HTML** চাপুন, ফাইলের নাম `Index` দিন ( `.html` নিজে যোগ হবে)। তারপর [`Index.html`](./Index.html)-এর সম্পূর্ণ কোড কপি করে Save করুন।
-5. উপরের function তালিকা থেকে `setupBackupSheet` নির্বাচন করে **Run** চাপুন। প্রথমবার Google-এর permission চাইলে নিজের অ্যাকাউন্ট দিয়ে অনুমতি দিন। Script-টি শুধু যুক্ত এই Sheet-এর access চায়। Sheet-এ `BackupLog` এবং `Projects` নামে ট্যাব তৈরি হবে।
-6. **Deploy → New deployment → Select type → Web app** খুলুন।
-7. **Execute as**-এ `Me` নির্বাচন করুন। **Who has access**-এ `Only myself` রাখুন, অথবা প্রয়োজন হলে শুধু অনুমোদিত ব্যবহারকারীদের প্রবেশাধিকার দিন। Backup হিসাবেও অননুমোদিত কাউকে প্রবেশাধিকার দেবেন না।
-8. **Deploy** চাপুন, অনুমতি নিশ্চিত করুন, তারপর তৈরি হওয়া Web app URL বুকমার্ক করুন।
-9. URL খুলে **+ ওয়েবসাইট যোগ** দিয়ে প্রয়োজনীয় সাইট যোগ করুন। নতুন নাম `Projects` ট্যাবে স্বয়ংক্রিয়ভাবে সেভ হবে।
-10. আজকের সাইটগুলোর পাশে **Code**, **DB** বা **GitHub** চাপলে সঙ্গে সঙ্গে সেভ হয়। পুরোনো দিনের জন্য মাসিক ক্যালেন্ডারের ঘরে চাপ দিয়ে স্ট্যাটাস/নোট আপডেট করুন।
-11. মাসিক হিসাব দেখতে মাস নির্বাচন করুন। **CSV ডাউনলোড** দিয়ে রিপোর্ট নামিয়ে GitHub repository-তে নিজে upload/commit করুন।
+3. Apps Script-এর `Code.gs`-এ repository-র [`Code.gs`](./Code.gs) কোড রাখুন।
+4. `setupBackupSheet` function নির্বাচন করে **Run** চাপুন এবং অনুমতি দিন। এতে `BackupLog` ও `Projects` tab তৈরি হবে এবং খালি `Projects` tab-এ প্রাথমিক সাইটগুলো যোগ হবে।
+5. Apps Script-এ ওয়েব অ্যাপ deploy করবেন না। এই পদ্ধতিতে Apps Script শুধু Sheet প্রস্তুত করার জন্য; tracker চলবে GitHub Pages-এ। `Index.html` Apps Script-এ তৈরি করার দরকার নেই।
 
-## কোড পরিবর্তন করে আবার প্রকাশ
+আগে থেকে `Projects` ও `BackupLog` tab-সহ Sheet থাকলে আবার setup চালানোর প্রয়োজন নেই।
 
-Apps Script-এ কোড বদলে Save করার পর **Deploy → Manage deployments → Edit → New version → Deploy** করুন। একই Web app URL ব্যবহার করা যাবে।
+## ২. Google Cloud OAuth ও Picker সেটআপ করুন
 
-## নোট
+1. [Google Cloud Console](https://console.cloud.google.com/) থেকে একটি project তৈরি বা নির্বাচন করুন।
+2. **APIs & Services → Library** থেকে **Google Sheets API** এবং **Google Picker API** চালু করুন।
+3. **Google Auth Platform**-এ OAuth consent screen সম্পন্ন করুন। Audience `External` হলে **Test users**-এ আপনার Google account যোগ করুন। Testing mode-এ শুধু যোগ করা test user-রাই সংযোগ করতে পারবে।
+4. **Credentials → Create credentials → OAuth client ID** থেকে **Web application** তৈরি করুন। **Authorized JavaScript origins**-এ দিন:
 
-- Google Sheet-ই মূল ডাটাবেস; CSV হলো মাসিক রিপোর্টের ডাউনলোড কপি।
-- এই অ্যাপ শুধু কোন ব্যাকআপ নেওয়া হয়েছে তা নথিভুক্ত করে। সার্ভার থেকে স্বয়ংক্রিয়ভাবে source code বা database backup নেয় না।
-- প্রথমে `Only myself` access দিয়ে ব্যবহার পরীক্ষা করুন। অন্য কাউকে ব্যবহার করতে দিলে কেবল প্রয়োজনীয় Google অ্যাকাউন্টে সীমিত রাখুন।
+   ```text
+   https://rabbykst5.github.io
+   ```
+
+   Redirect URI লাগবে না। আপনার GitHub Pages custom domain থাকলে তার origin-ও যোগ করুন।
+5. একটি API key তৈরি করুন। **Application restrictions**-এ Websites/HTTP referrers দিয়ে `https://rabbykst5.github.io/*` যোগ করুন, এবং **API restrictions**-এ শুধু **Google Picker API** অনুমোদন করুন.
+6. Google Cloud project-এর **Project number**-ও নোট করুন.
+
+## ৩. পেজে public configuration বসান
+
+`index.html`-এর উপরের JavaScript অংশে এই তিনটি placeholder নিজের মান দিয়ে বদলান:
+
+```js
+var GOOGLE_CLIENT_ID = 'PASTE_GOOGLE_OAUTH_CLIENT_ID';
+var GOOGLE_API_KEY = 'PASTE_GOOGLE_API_KEY';
+var GOOGLE_CLOUD_PROJECT_NUMBER = 'PASTE_GOOGLE_CLOUD_PROJECT_NUMBER';
+```
+
+OAuth client ID, restricted API key এবং project number পেজে public থাকবে—এগুলো secret নয়। **OAuth client secret কখনো `index.html`-এ দেবেন না।** API key-এর referrer ও API restrictions ঠিক রাখুন।
+
+## ৪. GitHub Pages প্রকাশ করুন
+
+1. lowercase `index.html` repository-র root-এ রাখুন।
+2. পরিবর্তনগুলো `main` branch-এ push করুন।
+3. GitHub repository-তে **Settings → Pages** খুলে `main` branch এবং `/ (root)` নির্বাচন করুন।
+4. প্রকাশিত পেজ খুলুন: `https://rabbykst5.github.io/backup/`।
+5. **Google Sheet যুক্ত করুন** চাপুন, Google account দিয়ে অনুমতি দিন, তারপর Picker থেকে তৈরি করা Sheet নির্বাচন করুন।
+
+প্রথম সংযোগের পরে Sheet ID এই browser-এ মনে রাখা হবে। অন্য Sheet ব্যবহার করতে **Sheet বদলান** চাপুন। একই browser profile ব্যবহার করলে মাসিক তথ্য পরেরবারও পাওয়া যাবে।
+
+## ব্যবহার
+
+- **Code**, **DB** ও **GitHub** বোতামে চাপ দিয়ে প্রতিদিনের অবস্থা সংরক্ষণ করুন। একই তারিখ ও সাইটে আবার সংরক্ষণ করলে আগের entry আপডেট হবে।
+- মাস নির্বাচন করে ক্যালেন্ডার ও activity log দেখুন; **CSV ডাউনলোড** দিয়ে রিপোর্ট নামান।
+- **ওয়েবসাইট যোগ** থেকে নাম যোগ করুন। **ওয়েবসাইট ম্যানেজ** থেকে মুছলে নিশ্চিতকরণের পর সাইট ও তার backup history স্থায়ীভাবে মুছে যাবে।
+- `Projects` tab-এ থাকা সাইটের নামই tracker-এ দেখাবে।
+
+Google access-এ `drive.file` scope ব্যবহৃত হয়; Picker-এ নির্বাচিত Sheet-টিতেই tracker কাজ করে। Google Cloud project-এর API quota বা consent-screen settings পরিবর্তিত হলে সংযোগে প্রভাব পড়তে পারে।

@@ -94,6 +94,7 @@
         align-items: center;
         gap: 8px;
       }
+      .connection-status { color: var(--text-secondary); font-size: .73rem; white-space: nowrap; }
 
       .btn, input[type="month"], input[type="text"], select, textarea {
         border: 1px solid var(--border-strong);
@@ -282,11 +283,14 @@
           </div>
         </div>
         <div class="header-controls">
+          <span id="connectionStatus" class="connection-status">Google Sheet সংযুক্ত নয়</span>
+          <button id="connectSheetButton" class="btn btn-indigo" type="button">Google Sheet যুক্ত করুন</button>
+          <button id="changeSheetButton" class="btn btn-outline" type="button" hidden>Sheet বদলান</button>
           <button id="previousMonth" class="btn btn-outline btn-icon" type="button" aria-label="আগের মাস" disabled>◀</button>
           <input id="reportMonth" type="month" aria-label="মাস নির্বাচন" disabled>
           <button id="nextMonth" class="btn btn-outline btn-icon" type="button" aria-label="পরের মাস" disabled>▶</button>
-          <button id="addWebsiteButton" class="btn btn-indigo" type="button">+ ওয়েবসাইট যোগ</button>
-          <button id="manageWebsitesButton" class="btn btn-outline" type="button">ওয়েবসাইট ম্যানেজ</button>
+          <button id="addWebsiteButton" class="btn btn-indigo" type="button" disabled>+ ওয়েবসাইট যোগ</button>
+          <button id="manageWebsitesButton" class="btn btn-outline" type="button" disabled>ওয়েবসাইট ম্যানেজ</button>
           <button id="downloadButton" class="btn btn-primary" type="button" disabled>
             <span aria-hidden="true">⬇</span> CSV ডাউনলোড
           </button>
@@ -324,7 +328,7 @@
             <div class="section-title">আজকের দ্রুত চেক-ইন <span class="brand-sub">(এক ক্লিকে সংরক্ষণ)</span></div>
             <div class="section-desc">প্রতিটি সাইটের Code, DB বা GitHub বাটনে চাপলে Google Sheet-এ সাথে সাথে সেভ হবে।</div>
           </div>
-          <button id="jumpToToday" class="btn btn-outline" type="button">আজকের তারিখ</button>
+          <button id="jumpToToday" class="btn btn-outline" type="button" disabled>আজকের তারিখ</button>
         </div>
         <div id="todayGrid" class="today-grid"></div>
       </section>
@@ -357,7 +361,7 @@
             <div class="section-title">ব্যাকআপের বিস্তারিত লগ</div>
             <div class="section-desc">নির্বাচিত মাসের সাইটভিত্তিক Source Code, Database ও GitHub Push-এর ইতিহাস।</div>
           </div>
-          <select id="projectFilter" aria-label="প্রজেক্ট অনুযায়ী ফিল্টার">
+          <select id="projectFilter" aria-label="প্রজেক্ট অনুযায়ী ফিল্টার" disabled>
             <option value="ALL">সব ওয়েবসাইট</option>
           </select>
         </div>
@@ -441,13 +445,447 @@
     <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
     <footer>Backup Tracker · ডেটা আপনার Google Sheet-এ সংরক্ষিত হয়</footer>
 
+    <script src="https://accounts.google.com/gsi/client"></script>
+    <script src="https://apis.google.com/js/api.js"></script>
     <script>
+      var GOOGLE_CLIENT_ID = 'PASTE_GOOGLE_OAUTH_CLIENT_ID';
+      var GOOGLE_API_KEY = 'PASTE_GOOGLE_API_KEY';
+      var GOOGLE_CLOUD_PROJECT_NUMBER = 'PASTE_GOOGLE_CLOUD_PROJECT_NUMBER';
+      var GOOGLE_SHEETS_SCOPE = 'https://www.googleapis.com/auth/drive.file';
+      var GOOGLE_SHEETS_API = 'https://sheets.googleapis.com/v4/spreadsheets/';
+      var GOOGLE_PICKER_MIME_TYPE = 'application/vnd.google-apps.spreadsheet';
+      var accessToken = '';
+      var tokenClient = null;
+      var selectedSpreadsheetId = getSavedSpreadsheetId();
+
       var appData = null;
       var currentRows = [];
       var todayRows = [];
       var activeEntry = null;
       var pendingDeleteWebsite = null;
       var toastTimer = null;
+
+      function getSavedSpreadsheetId() {
+        try {
+          return localStorage.getItem('backupTracker.spreadsheetId') || '';
+        } catch (error) {
+          return '';
+        }
+      }
+
+      function saveSpreadsheetId(id) {
+        selectedSpreadsheetId = id;
+        try {
+          if (id) localStorage.setItem('backupTracker.spreadsheetId', id);
+          else localStorage.removeItem('backupTracker.spreadsheetId');
+        } catch (error) {
+          showToast('এই browser-এ Sheet selection মনে রাখা যাচ্ছে না।', true);
+        }
+      }
+
+      function isOAuthConfigured() {
+        return GOOGLE_CLIENT_ID.indexOf('PASTE_') !== 0 &&
+          GOOGLE_API_KEY.indexOf('PASTE_') !== 0 &&
+          GOOGLE_CLOUD_PROJECT_NUMBER.indexOf('PASTE_') !== 0;
+      }
+
+      function createScriptRunner(successHandler, failureHandler) {
+        return new Proxy({}, {
+          get: function (_target, method) {
+            if (method === 'withSuccessHandler') {
+              return function (handler) { return createScriptRunner(handler, failureHandler); };
+            }
+            if (method === 'withFailureHandler') {
+              return function (handler) { return createScriptRunner(successHandler, handler); };
+            }
+            if (method === 'then') return undefined;
+            return function () {
+              var args = Array.prototype.slice.call(arguments);
+              dispatchSheetMethod(method, args).then(function (result) {
+                if (successHandler) successHandler(result);
+              }).catch(function (error) {
+                if (failureHandler) failureHandler(error);
+                else console.error(error);
+              });
+            };
+          }
+        });
+      }
+
+      function isValidIsoDate(value) {
+        if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+        var parts = value.split('-').map(Number);
+        var date = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]));
+        return date.getUTCFullYear() === parts[0] &&
+          date.getUTCMonth() === parts[1] - 1 &&
+          date.getUTCDate() === parts[2];
+      }
+
+      function installScriptRunnerBridge() {
+        window.google = window.google || {};
+        window.google.script = window.google.script || {};
+        if (!window.google.script.run) {
+          window.google.script.run = createScriptRunner(null, null);
+        }
+      }
+
+      function spreadsheetRequest(path, options) {
+        if (!accessToken || !selectedSpreadsheetId) {
+          return Promise.reject(new Error('আগে Google Sheet-এ সংযোগ করুন।'));
+        }
+        var requestOptions = {
+          method: options && options.method ? options.method : 'GET',
+          headers: { Authorization: 'Bearer ' + accessToken }
+        };
+        if (options && options.body) {
+          requestOptions.headers['Content-Type'] = 'application/json';
+          requestOptions.body = JSON.stringify(options.body);
+        }
+
+        return fetch(GOOGLE_SHEETS_API + encodeURIComponent(selectedSpreadsheetId) + path, requestOptions)
+          .then(function (response) {
+            return response.text().then(function (text) {
+              var result = text ? JSON.parse(text) : {};
+              if (!response.ok) {
+                if (response.status === 401) accessToken = '';
+                var message = result.error && result.error.message
+                  ? result.error.message
+                  : 'Google Sheets API request failed (' + response.status + ').';
+                throw new Error(message);
+              }
+              return result;
+            });
+          });
+      }
+
+      function valuesRange(range) {
+        return spreadsheetRequest('/values/' + encodeURIComponent(range) + '?valueRenderOption=FORMATTED_VALUE');
+      }
+
+      function spreadsheetMetadata() {
+        return spreadsheetRequest('?fields=' + encodeURIComponent('properties(title),sheets(properties(sheetId,title))'));
+      }
+
+      function verifySpreadsheetTabs(metadata) {
+        var titles = (metadata.sheets || []).map(function (sheet) {
+          return sheet.properties.title;
+        });
+        if (titles.indexOf('Projects') === -1 || titles.indexOf('BackupLog') === -1) {
+          throw new Error('এই Sheet-এ Projects বা BackupLog tab নেই। আগে setupBackupSheet চালান।');
+        }
+      }
+
+      function dhakaDateTime() {
+        var parts = new Intl.DateTimeFormat('en-CA', {
+          timeZone: 'Asia/Dhaka',
+          year: 'numeric',
+          month: '2-digit',
+          day: '2-digit',
+          hour: '2-digit',
+          minute: '2-digit',
+          hour12: false
+        }).formatToParts(new Date());
+        var values = {};
+        parts.forEach(function (part) { values[part.type] = part.value; });
+        return {
+          date: values.year + '-' + values.month + '-' + values.day,
+          updatedAt: values.year + '-' + values.month + '-' + values.day + ' ' + values.hour + ':' + values.minute
+        };
+      }
+
+      function sheetRows(range) {
+        return valuesRange(range).then(function (result) { return result.values || []; });
+      }
+
+      function sheetBoolean(value) {
+        return value === true || String(value || '').toUpperCase() === 'TRUE';
+      }
+
+      function getWebAppDataFromSheet() {
+        return Promise.all([
+          spreadsheetMetadata(),
+          sheetRows("'Projects'!A2:A")
+        ]).then(function (results) {
+          var metadata = results[0];
+          verifySpreadsheetTabs(metadata);
+          var time = dhakaDateTime();
+          return {
+            sites: results[1].map(function (row) { return String(row[0] || '').trim(); }).filter(Boolean),
+            today: time.date,
+            month: time.date.slice(0, 7),
+            spreadsheetTitle: metadata.properties.title
+          };
+        });
+      }
+
+      function getMonthlyReportFromSheet(month) {
+        if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
+          return Promise.reject(new Error('Choose a valid month.'));
+        }
+        return sheetRows("'BackupLog'!A2:G").then(function (values) {
+          var rows = [];
+          var sourceCodeCount = 0;
+          var databaseCount = 0;
+          var githubPushCount = 0;
+          var completeCount = 0;
+          values.forEach(function (value) {
+            var date = String(value[0] || '');
+            if (date.slice(0, 7) !== month) return;
+            var sourceCode = sheetBoolean(value[2]);
+            var database = sheetBoolean(value[3]);
+            var githubPush = sheetBoolean(value[4]);
+            if (sourceCode) sourceCodeCount++;
+            if (database) databaseCount++;
+            if (githubPush) githubPushCount++;
+            if (sourceCode && database && githubPush) completeCount++;
+            rows.push({
+              date: date,
+              website: String(value[1] || ''),
+              sourceCode: sourceCode,
+              database: database,
+              githubPush: githubPush,
+              notes: String(value[5] || ''),
+              updatedAt: String(value[6] || '')
+            });
+          });
+          rows.sort(function (a, b) {
+            return b.date.localeCompare(a.date) || a.website.localeCompare(b.website);
+          });
+          return {
+            rows: rows,
+            summary: {
+              entries: rows.length,
+              sourceCode: sourceCodeCount,
+              database: databaseCount,
+              githubPush: githubPushCount,
+              complete: completeCount
+            }
+          };
+        });
+      }
+
+      function getBackupEntryFromSheet(date, website) {
+        return sheetRows("'BackupLog'!A2:G").then(function (values) {
+          var row = values.find(function (value) {
+            return String(value[0] || '') === date && String(value[1] || '') === website;
+          });
+          return row ? {
+            sourceCode: sheetBoolean(row[2]),
+            database: sheetBoolean(row[3]),
+            githubPush: sheetBoolean(row[4]),
+            notes: String(row[5] || '')
+          } : null;
+        });
+      }
+
+      function addWebsiteToSheet(name) {
+        var website = String(name || '').trim();
+        if (!website || website.length > 100 || /[\u0000-\u001f\u007f]/.test(website) || /^[=+\-@]/.test(website)) {
+          return Promise.reject(new Error('নামটি ১–১০০ অক্ষরের দিন; formula চিহ্ন দিয়ে শুরু করবেন না।'));
+        }
+        return getWebAppDataFromSheet().then(function (data) {
+          if (data.sites.some(function (site) { return site.toLowerCase() === website.toLowerCase(); })) {
+            throw new Error('এই ওয়েবসাইট বা প্রজেক্ট আগে থেকেই আছে।');
+          }
+          var range = encodeURIComponent("'Projects'!A:A");
+          return spreadsheetRequest('/values/' + range + ':append?valueInputOption=RAW&insertDataOption=INSERT_ROWS', {
+            method: 'POST',
+            body: { values: [[website]] }
+          }).then(function () {
+            return getWebAppDataFromSheet().then(function (updated) {
+              return { success: true, sites: updated.sites };
+            });
+          });
+        });
+      }
+
+      function saveBackupEntryToSheet(entry) {
+        if (!entry || !isValidIsoDate(entry.date) || !entry.website) {
+          return Promise.reject(new Error('তারিখ ও ওয়েবসাইট সঠিকভাবে দিন।'));
+        }
+        if (String(entry.notes || '').length > 2000) {
+          return Promise.reject(new Error('নোট ২০০০ অক্ষরের মধ্যে রাখুন।'));
+        }
+        return Promise.all([
+          getWebAppDataFromSheet(),
+          sheetRows("'BackupLog'!A2:G")
+        ]).then(function (results) {
+          if (results[0].sites.indexOf(entry.website) === -1) {
+            throw new Error('এই ওয়েবসাইট Projects তালিকায় নেই।');
+          }
+          var values = [
+            entry.date,
+            entry.website,
+            entry.sourceCode === true,
+            entry.database === true,
+            entry.githubPush === true,
+            String(entry.notes || ''),
+            dhakaDateTime().updatedAt
+          ];
+          var existingIndex = results[1].findIndex(function (row) {
+            return String(row[0] || '') === entry.date && String(row[1] || '') === entry.website;
+          });
+          if (existingIndex !== -1) {
+            var sheetRow = existingIndex + 2;
+            var range = encodeURIComponent("'BackupLog'!A" + sheetRow + ':G' + sheetRow);
+            return spreadsheetRequest('/values/' + range + '?valueInputOption=RAW', {
+              method: 'PUT',
+              body: { values: [values] }
+            }).then(function () { return { success: true, updatedAt: values[6] }; });
+          }
+          var appendRange = encodeURIComponent("'BackupLog'!A:G");
+          return spreadsheetRequest('/values/' + appendRange + ':append?valueInputOption=RAW&insertDataOption=INSERT_ROWS', {
+            method: 'POST',
+            body: { values: [values] }
+          }).then(function () { return { success: true, updatedAt: values[6] }; });
+        });
+      }
+
+      function deleteWebsiteFromSheet(website) {
+        return Promise.all([
+          sheetRows("'Projects'!A2:A"),
+          sheetRows("'BackupLog'!A2:G"),
+          spreadsheetMetadata()
+        ]).then(function (results) {
+          var projects = results[0];
+          var backups = results[1];
+          var metadata = results[2];
+          verifySpreadsheetTabs(metadata);
+          var projectIndex = projects.findIndex(function (row) {
+            return String(row[0] || '').trim() === website;
+          });
+          if (projectIndex === -1) throw new Error('এই ওয়েবসাইট Projects তালিকায় নেই।');
+
+          var projectSheetId = metadata.sheets.find(function (sheet) {
+            return sheet.properties.title === 'Projects';
+          }).properties.sheetId;
+          var backupSheetId = metadata.sheets.find(function (sheet) {
+            return sheet.properties.title === 'BackupLog';
+          }).properties.sheetId;
+          var requests = [];
+          var deletedEntries = 0;
+
+          for (var i = backups.length - 1; i >= 0; i--) {
+            if (String(backups[i][1] || '') === website) {
+              requests.push({ deleteDimension: {
+                range: { sheetId: backupSheetId, dimension: 'ROWS', startIndex: i + 1, endIndex: i + 2 }
+              } });
+              deletedEntries++;
+            }
+          }
+          requests.push({ deleteDimension: {
+            range: { sheetId: projectSheetId, dimension: 'ROWS', startIndex: projectIndex + 1, endIndex: projectIndex + 2 }
+          } });
+
+          return spreadsheetRequest(':batchUpdate', {
+            method: 'POST',
+            body: { requests: requests }
+          }).then(function () {
+            return getWebAppDataFromSheet().then(function (data) {
+              return { success: true, sites: data.sites, deletedEntries: deletedEntries };
+            });
+          });
+        });
+      }
+
+      function dispatchSheetMethod(method, args) {
+        switch (method) {
+          case 'getWebAppData': return getWebAppDataFromSheet();
+          case 'getMonthlyReport': return getMonthlyReportFromSheet(args[0]);
+          case 'getBackupEntry': return getBackupEntryFromSheet(args[0], args[1]);
+          case 'saveBackupEntry': return saveBackupEntryToSheet(args[0]);
+          case 'addWebsite': return addWebsiteToSheet(args[0]);
+          case 'deleteWebsite': return deleteWebsiteFromSheet(args[0]);
+          default: return Promise.reject(new Error('Unknown app action: ' + method));
+        }
+      }
+
+      function connectGoogleSheet() {
+        if (!isOAuthConfigured()) {
+          showToast('Google Cloud থেকে Client ID, API key ও project number বসান। README দেখুন।', true);
+          return;
+        }
+        if (!window.google || !window.google.accounts || !window.google.accounts.oauth2) {
+          showToast('Google sign-in library load হয়নি। পেজ refresh করে আবার চেষ্টা করুন।', true);
+          return;
+        }
+        tokenClient = window.google.accounts.oauth2.initTokenClient({
+          client_id: GOOGLE_CLIENT_ID,
+          scope: GOOGLE_SHEETS_SCOPE,
+          callback: function (response) {
+            if (response.error) {
+              showToast('Google sign-in ব্যর্থ হয়েছে: ' + response.error, true);
+              return;
+            }
+            accessToken = response.access_token;
+            if (selectedSpreadsheetId) element('changeSheetButton').hidden = false;
+            if (!selectedSpreadsheetId) {
+              openSpreadsheetPicker();
+              return;
+            }
+            spreadsheetMetadata().then(loadConnectedApp).catch(function () {
+              saveSpreadsheetId('');
+              openSpreadsheetPicker();
+            });
+          }
+        });
+        tokenClient.requestAccessToken();
+      }
+
+      function openSpreadsheetPicker() {
+        if (!window.gapi) {
+          showToast('Google Picker library load হয়নি। পেজ refresh করে আবার চেষ্টা করুন।', true);
+          return;
+        }
+        window.gapi.load('picker', {
+          callback: function () {
+            var view = new window.google.picker.DocsView(window.google.picker.ViewId.SPREADSHEETS);
+            view.setMimeTypes(GOOGLE_PICKER_MIME_TYPE);
+            var picker = new window.google.picker.PickerBuilder()
+              .setAppId(GOOGLE_CLOUD_PROJECT_NUMBER)
+              .setOAuthToken(accessToken)
+              .setDeveloperKey(GOOGLE_API_KEY)
+              .setOrigin(window.location.origin)
+              .addView(view)
+              .setCallback(function (data) {
+                if (data.action !== window.google.picker.Action.PICKED) return;
+                var documents = data.docs || [];
+                if (!documents.length) return;
+                saveSpreadsheetId(documents[0].id);
+                element('changeSheetButton').hidden = false;
+                loadConnectedApp();
+              })
+              .build();
+            picker.setVisible(true);
+          },
+          onerror: function () {
+            showToast('Google Picker load করা যায়নি। API settings যাচাই করুন।', true);
+          }
+        });
+      }
+
+      function loadConnectedApp() {
+        dispatchSheetMethod('getWebAppData', []).then(function (data) {
+          appData = data;
+          element('connectionStatus').textContent = data.spreadsheetTitle || 'Google Sheet সংযুক্ত';
+          element('connectSheetButton').textContent = 'পুনরায় সংযোগ';
+          element('changeSheetButton').hidden = false;
+          element('reportMonth').value = data.month;
+          element('reportMonth').disabled = false;
+          element('previousMonth').disabled = false;
+          element('nextMonth').disabled = false;
+          element('addWebsiteButton').disabled = false;
+          element('manageWebsitesButton').disabled = false;
+          element('jumpToToday').disabled = false;
+          element('projectFilter').disabled = false;
+          populateProjectFilter();
+          loadMonth();
+          loadToday();
+          showToast('Google Sheet সংযুক্ত হয়েছে।', false);
+        }).catch(function (error) {
+          showToast(error.message || 'Google Sheet খোলা যায়নি।', true);
+        });
+      }
 
       function element(id) {
         return document.getElementById(id);
@@ -1052,21 +1490,20 @@
         if (event.key === 'Escape') closeDeleteConfirmation();
       });
 
-      google.script.run
-        .withSuccessHandler(function (data) {
-          appData = data;
-          element('reportMonth').value = data.month;
-          element('reportMonth').disabled = false;
-          element('previousMonth').disabled = false;
-          element('nextMonth').disabled = false;
-          populateProjectFilter();
-          loadMonth();
-          loadToday();
-        })
-        .withFailureHandler(function (error) {
-          showToast(error.message || 'অ্যাপ চালু করা যায়নি।', true);
-        })
-        .getWebAppData();
+      installScriptRunnerBridge();
+      element('connectSheetButton').addEventListener('click', connectGoogleSheet);
+      element('changeSheetButton').addEventListener('click', function () {
+        saveSpreadsheetId('');
+        connectGoogleSheet();
+      });
+      if (isOAuthConfigured()) {
+        element('connectionStatus').textContent = selectedSpreadsheetId
+          ? 'আগের Sheet পাওয়া গেছে; Google-এ সংযোগ করুন'
+          : 'প্রথমে Google Sheet সংযোগ করুন';
+        element('changeSheetButton').hidden = !selectedSpreadsheetId;
+      } else {
+        element('connectionStatus').textContent = 'Google Cloud config প্রয়োজন';
+      }
     </script>
   </body>
 </html>
