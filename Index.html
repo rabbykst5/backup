@@ -231,6 +231,14 @@
       .modal-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-bottom: 12px; margin-bottom: 14px; border-bottom: 1px solid var(--border); }
       .modal-header h2 { margin: 0; font-size: 1rem; }
       .icon-button { border: 0; background: transparent; color: var(--text-secondary); cursor: pointer; font-size: 1.3rem; }
+      .project-list { max-height: 330px; overflow-y: auto; border: 1px solid var(--border-strong); border-radius: 10px; }
+      .project-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 11px; border-bottom: 1px solid var(--border); }
+      .project-row:last-child { border-bottom: 0; }
+      .project-row-name { overflow: hidden; font-size: .82rem; text-overflow: ellipsis; white-space: nowrap; }
+      .btn-danger { flex: 0 0 auto; border-color: rgba(244, 63, 94, .4); background: rgba(244, 63, 94, .14); color: #fb7185; }
+      .confirm-copy { color: var(--text-secondary); font-size: .86rem; }
+      .confirm-copy strong { color: var(--text); overflow-wrap: anywhere; }
+      .project-error { min-height: 20px; margin: 8px 0 0; color: #fb7185; font-size: .78rem; }
       .check-list { display: grid; gap: 9px; margin-bottom: 14px; }
       .check-row { display: flex; align-items: center; justify-content: space-between; padding: 11px 13px; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--surface-alt); cursor: pointer; }
       .check-row input { width: 18px; height: 18px; accent-color: var(--green); }
@@ -278,6 +286,7 @@
           <input id="reportMonth" type="month" aria-label="মাস নির্বাচন" disabled>
           <button id="nextMonth" class="btn btn-outline btn-icon" type="button" aria-label="পরের মাস" disabled>▶</button>
           <button id="addWebsiteButton" class="btn btn-indigo" type="button">+ ওয়েবসাইট যোগ</button>
+          <button id="manageWebsitesButton" class="btn btn-outline" type="button">ওয়েবসাইট ম্যানেজ</button>
           <button id="downloadButton" class="btn btn-primary" type="button" disabled>
             <span aria-hidden="true">⬇</span> CSV ডাউনলোড
           </button>
@@ -403,6 +412,32 @@
         </div>
       </section>
     </div>
+    <div id="manageProjectsBackdrop" class="modal-backdrop">
+      <section class="modal" role="dialog" aria-modal="true" aria-labelledby="manageProjectsTitle">
+        <div class="modal-header">
+          <h2 id="manageProjectsTitle">ওয়েবসাইট ম্যানেজ করুন</h2>
+          <button id="closeManageProjects" class="icon-button" type="button" aria-label="বন্ধ করুন">×</button>
+        </div>
+        <div id="manageProjectsList" class="project-list"></div>
+        <p class="section-desc">মুছলে ওই সাইটের সব backup history-ও স্থায়ীভাবে মুছে যাবে।</p>
+        <div class="modal-actions">
+          <button id="doneManageProjects" class="btn btn-outline" type="button">বন্ধ করুন</button>
+        </div>
+      </section>
+    </div>
+    <div id="deleteConfirmBackdrop" class="modal-backdrop">
+      <section class="modal" role="alertdialog" aria-modal="true" aria-labelledby="deleteConfirmTitle">
+        <div class="modal-header">
+          <h2 id="deleteConfirmTitle">স্থায়ীভাবে মুছে ফেলবেন?</h2>
+        </div>
+        <p id="deleteConfirmText" class="confirm-copy"></p>
+        <p id="deleteMessage" class="project-error" role="status" aria-live="polite"></p>
+        <div class="modal-actions">
+          <button id="cancelDelete" class="btn btn-outline" type="button">না, বাতিল</button>
+          <button id="confirmDelete" class="btn btn-danger" type="button">হ্যাঁ, মুছুন</button>
+        </div>
+      </section>
+    </div>
     <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
     <footer>Backup Tracker · ডেটা আপনার Google Sheet-এ সংরক্ষিত হয়</footer>
 
@@ -411,6 +446,7 @@
       var currentRows = [];
       var todayRows = [];
       var activeEntry = null;
+      var pendingDeleteWebsite = null;
       var toastTimer = null;
 
       function element(id) {
@@ -861,6 +897,92 @@
         element('projectModalBackdrop').classList.remove('open');
       }
 
+      function openManageProjects() {
+        renderManageProjects();
+        element('manageProjectsBackdrop').classList.add('open');
+      }
+
+      function closeManageProjects() {
+        element('manageProjectsBackdrop').classList.remove('open');
+      }
+
+      function renderManageProjects() {
+        var list = element('manageProjectsList');
+        list.textContent = '';
+        if (appData.sites.length === 0) {
+          var empty = document.createElement('p');
+          empty.className = 'empty';
+          empty.textContent = 'এখনো কোনো ওয়েবসাইট যোগ করা হয়নি।';
+          list.appendChild(empty);
+          return;
+        }
+
+        appData.sites.forEach(function (site) {
+          var row = document.createElement('div');
+          row.className = 'project-row';
+          var name = document.createElement('span');
+          name.className = 'project-row-name';
+          name.textContent = site;
+          name.title = site;
+          var button = document.createElement('button');
+          button.type = 'button';
+          button.className = 'btn btn-danger';
+          button.textContent = 'মুছুন';
+          button.addEventListener('click', function () { askDeleteWebsite(site); });
+          row.appendChild(name);
+          row.appendChild(button);
+          list.appendChild(row);
+        });
+      }
+
+      function askDeleteWebsite(website) {
+        pendingDeleteWebsite = website;
+        element('deleteConfirmText').textContent = '';
+        var message = document.createElement('span');
+        message.textContent = '“';
+        var name = document.createElement('strong');
+        name.textContent = website;
+        var ending = document.createTextNode('” এবং এর সব backup record মুছে যাবে। এটি ফেরত আনা যাবে না।');
+        element('deleteConfirmText').appendChild(message);
+        element('deleteConfirmText').appendChild(name);
+        element('deleteConfirmText').appendChild(ending);
+        element('deleteMessage').textContent = '';
+        element('confirmDelete').disabled = false;
+        element('deleteConfirmBackdrop').classList.add('open');
+      }
+
+      function closeDeleteConfirmation() {
+        pendingDeleteWebsite = null;
+        element('deleteConfirmBackdrop').classList.remove('open');
+      }
+
+      function confirmDeleteWebsite() {
+        if (!pendingDeleteWebsite) return;
+        var website = pendingDeleteWebsite;
+        element('confirmDelete').disabled = true;
+        element('cancelDelete').disabled = true;
+        element('deleteMessage').textContent = 'মুছে ফেলা হচ্ছে…';
+        google.script.run
+          .withSuccessHandler(function (result) {
+            appData.sites = result.sites;
+            currentRows = currentRows.filter(function (row) { return row.website !== website; });
+            todayRows = todayRows.filter(function (row) { return row.website !== website; });
+            refreshProjectFilter();
+            closeDeleteConfirmation();
+            renderManageProjects();
+            loadMonth();
+            loadToday();
+            element('cancelDelete').disabled = false;
+            showToast('সাইট ও ' + result.deletedEntries + 'টি backup record মুছে ফেলা হয়েছে।', false);
+          })
+          .withFailureHandler(function (error) {
+            element('confirmDelete').disabled = false;
+            element('cancelDelete').disabled = false;
+            element('deleteMessage').textContent = error.message || 'সাইট মুছে ফেলা যায়নি।';
+          })
+          .deleteWebsite(website);
+      }
+
       function saveNewWebsite() {
         var name = element('newWebsiteName').value.trim();
         if (!name) {
@@ -900,9 +1022,14 @@
       element('cancelModal').addEventListener('click', closeEntryModal);
       element('saveModal').addEventListener('click', saveModalEntry);
       element('addWebsiteButton').addEventListener('click', openProjectModal);
+      element('manageWebsitesButton').addEventListener('click', openManageProjects);
       element('closeProjectModal').addEventListener('click', closeProjectModal);
       element('cancelProjectModal').addEventListener('click', closeProjectModal);
       element('saveProjectButton').addEventListener('click', saveNewWebsite);
+      element('closeManageProjects').addEventListener('click', closeManageProjects);
+      element('doneManageProjects').addEventListener('click', closeManageProjects);
+      element('cancelDelete').addEventListener('click', closeDeleteConfirmation);
+      element('confirmDelete').addEventListener('click', confirmDeleteWebsite);
       element('newWebsiteName').addEventListener('keydown', function (event) {
         if (event.key === 'Enter') saveNewWebsite();
       });
@@ -912,9 +1039,17 @@
       element('projectModalBackdrop').addEventListener('click', function (event) {
         if (event.target === element('projectModalBackdrop')) closeProjectModal();
       });
+      element('manageProjectsBackdrop').addEventListener('click', function (event) {
+        if (event.target === element('manageProjectsBackdrop')) closeManageProjects();
+      });
+      element('deleteConfirmBackdrop').addEventListener('click', function (event) {
+        if (event.target === element('deleteConfirmBackdrop')) closeDeleteConfirmation();
+      });
       document.addEventListener('keydown', function (event) {
         if (event.key === 'Escape' && activeEntry) closeEntryModal();
         if (event.key === 'Escape') closeProjectModal();
+        if (event.key === 'Escape') closeManageProjects();
+        if (event.key === 'Escape') closeDeleteConfirmation();
       });
 
       google.script.run

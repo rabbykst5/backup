@@ -84,6 +84,42 @@ function addWebsite(name) {
   return { success: true, sites: getSites_() };
 }
 
+function deleteWebsite(name) {
+  if (typeof name !== 'string') {
+    throw new Error('Choose a website or project to delete.');
+  }
+  const website = name.trim();
+  const sites = getSites_();
+  if (sites.indexOf(website) === -1) {
+    throw new Error('That website or project is not on the list.');
+  }
+
+  const backupSheet = getBackupSheet_();
+  const entries = backupSheet.getDataRange().getValues();
+  let deletedEntries = 0;
+  for (let i = entries.length - 1; i >= 1; i--) {
+    if (entries[i][1] === website) {
+      backupSheet.deleteRow(i + 1);
+      deletedEntries++;
+    }
+  }
+
+  const projectsSheet = getProjectsSheet_();
+  const projects = projectsSheet.getRange(2, 1, projectsSheet.getLastRow() - 1, 1).getValues();
+  for (let i = projects.length - 1; i >= 0; i--) {
+    if (String(projects[i][0] || '').trim() === website) {
+      projectsSheet.deleteRow(i + 2);
+      break;
+    }
+  }
+
+  return {
+    success: true,
+    sites: getSites_(),
+    deletedEntries: deletedEntries,
+  };
+}
+
 function getBackupEntry(date, website) {
   validateDate_(date);
   validateWebsite_(website);
@@ -252,9 +288,6 @@ function getSites_() {
     : sheet.getRange(2, 1, lastRow - 1, 1).getValues()
       .map(function (row) { return String(row[0] || '').trim(); })
       .filter(function (site) { return site; });
-  if (sites.length === 0) {
-    throw new Error('No websites found. Add at least one website from the app.');
-  }
   return sites;
 }
 
