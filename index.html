@@ -1,0 +1,1072 @@
+<!DOCTYPE html>
+<html lang="bn">
+  <head>
+    <base target="_top">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Backup Tracker</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #090d16;
+        --surface: #0f172a;
+        --surface-alt: #162036;
+        --border: #1e293b;
+        --border-strong: #334155;
+        --text: #f8fafc;
+        --text-secondary: #94a3b8;
+        --muted: #64748b;
+        --green: #10b981;
+        --green-bg: rgba(16, 185, 129, .14);
+        --blue: #3b82f6;
+        --blue-bg: rgba(59, 130, 246, .14);
+        --amber: #f59e0b;
+        --amber-bg: rgba(245, 158, 11, .14);
+        --indigo: #6366f1;
+        --radius: 12px;
+      }
+
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+        background: var(--bg);
+        color: var(--text);
+        font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Bengali", Arial, sans-serif;
+      }
+
+      button, input, select, textarea { font: inherit; }
+      button { color: inherit; }
+      header {
+        position: sticky;
+        top: 0;
+        z-index: 20;
+        background: rgba(15, 23, 42, .94);
+        border-bottom: 1px solid var(--border);
+        backdrop-filter: blur(12px);
+      }
+
+      .header-inner, main {
+        width: min(1600px, 100%);
+        margin: 0 auto;
+      }
+
+      .header-inner {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+        padding: 14px 20px;
+      }
+
+      .brand { display: flex; align-items: center; gap: 12px; }
+      .brand-icon {
+        width: 42px;
+        height: 42px;
+        display: grid;
+        place-items: center;
+        flex: 0 0 auto;
+        border-radius: var(--radius);
+        color: white;
+        background: linear-gradient(135deg, var(--green), #4f46e5);
+      }
+
+      .brand-title { font-size: 1.05rem; font-weight: 750; }
+      .brand-sub { color: var(--text-secondary); font-size: .78rem; }
+      .badge {
+        display: inline-block;
+        margin-left: 5px;
+        padding: 2px 8px;
+        border: 1px solid rgba(16, 185, 129, .35);
+        border-radius: 999px;
+        background: var(--green-bg);
+        color: #34d399;
+        font-size: .68rem;
+        vertical-align: 2px;
+      }
+
+      .header-controls, .toolbar, .legend {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .btn, input[type="month"], input[type="text"], select, textarea {
+        border: 1px solid var(--border-strong);
+        border-radius: 9px;
+        background: var(--surface-alt);
+        color: var(--text);
+      }
+
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        min-height: 37px;
+        padding: 8px 13px;
+        cursor: pointer;
+        font-size: .82rem;
+        font-weight: 650;
+        transition: filter .15s ease, transform .12s ease;
+      }
+
+      .btn:hover { filter: brightness(1.15); }
+      .btn:active { transform: scale(.97); }
+      .btn:disabled { opacity: .55; cursor: wait; }
+      .btn-primary { border-color: var(--green); background: var(--green); color: #042f2e; }
+      .btn-indigo { border-color: rgba(99, 102, 241, .4); background: rgba(99, 102, 241, .16); color: #a5b4fc; }
+      .btn-outline { background: var(--surface); color: var(--text-secondary); }
+      .btn-icon { width: 38px; padding: 7px; }
+      input[type="month"], input[type="text"], select { min-height: 37px; padding: 7px 10px; outline: none; }
+      input[type="text"] { width: 100%; }
+      input:focus, select:focus, textarea:focus { border-color: var(--green); }
+
+      main {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
+        padding: 22px 20px;
+      }
+
+      .card {
+        min-width: 0;
+        padding: 18px;
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        background: var(--surface);
+      }
+
+      .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+      .kpi-card { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+      .kpi-label { color: var(--text-secondary); font-size: .7rem; font-weight: 750; letter-spacing: .05em; text-transform: uppercase; }
+      .kpi-value { margin-top: 5px; font-size: 1.8rem; font-weight: 800; line-height: 1.1; }
+      .kpi-sub { margin-top: 5px; color: var(--muted); font-size: .75rem; }
+      .kpi-icon { display: grid; width: 44px; height: 44px; flex: 0 0 auto; place-items: center; border-radius: 12px; color: #a5b4fc; background: rgba(99, 102, 241, .15); }
+      .progress { height: 7px; margin-top: 9px; overflow: hidden; border-radius: 99px; background: var(--surface-alt); }
+      .progress > span { display: block; height: 100%; border-radius: inherit; background: var(--indigo); transition: width .25s ease; }
+
+      .section-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 15px; }
+      .section-title { font-size: 1rem; font-weight: 750; }
+      .section-desc { margin-top: 3px; color: var(--text-secondary); font-size: .78rem; }
+      .today-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 11px; }
+      .today-item { display: flex; min-width: 0; flex-direction: column; gap: 10px; padding: 12px; border: 1px solid var(--border-strong); border-radius: 12px; background: var(--surface-alt); }
+      .today-item.all-done { border-color: rgba(16, 185, 129, .38); background: rgba(16, 185, 129, .07); }
+      .today-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+      .today-name { overflow: hidden; font-size: .83rem; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+      .today-time { color: var(--text-secondary); font-size: .68rem; white-space: nowrap; }
+      .toggle-pills { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+      .pill {
+        min-width: 0;
+        padding: 6px 3px;
+        border: 1px solid var(--border-strong);
+        border-radius: 8px;
+        background: var(--surface);
+        color: var(--text-secondary);
+        cursor: pointer;
+        font-size: .7rem;
+        font-weight: 750;
+      }
+
+      .pill.active-code { border-color: rgba(59, 130, 246, .4); background: var(--blue-bg); color: #60a5fa; }
+      .pill.active-db { border-color: rgba(245, 158, 11, .4); background: var(--amber-bg); color: #fbbf24; }
+      .pill.active-git { border-color: rgba(16, 185, 129, .4); background: var(--green-bg); color: #34d399; }
+      .pill:disabled { opacity: .5; cursor: wait; }
+
+      .matrix-card { padding: 0; overflow: hidden; }
+      .matrix-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 18px 14px; }
+      .legend { padding: 6px 10px; border: 1px solid var(--border-strong); border-radius: 9px; background: var(--surface-alt); color: var(--text-secondary); font-size: .7rem; }
+      .legend-item { display: inline-flex; align-items: center; gap: 5px; }
+      .swatch { width: 10px; height: 10px; border-radius: 3px; }
+      .matrix-wrapper, .table-wrapper { overflow: auto; }
+      .matrix-table, .log-table { width: 100%; border-collapse: collapse; }
+      .matrix-table th, .matrix-table td, .log-table th, .log-table td { border-bottom: 1px solid var(--border); }
+      .matrix-table th { min-width: 54px; padding: 8px 4px; background: var(--surface-alt); color: var(--text-secondary); font-size: .69rem; text-align: center; }
+      .matrix-table th.is-today { background: rgba(16, 185, 129, .16); color: #34d399; }
+      .matrix-table th.is-friday { color: #fb7185; }
+      .sticky-corner, .sticky-col { position: sticky; left: 0; z-index: 2; border-right: 1px solid var(--border-strong); background: var(--surface); }
+      .sticky-corner { z-index: 3; min-width: 220px !important; text-align: left !important; }
+      .project-cell { min-width: 220px; max-width: 260px; padding: 9px 13px; font-size: .8rem; font-weight: 650; }
+      .matrix-table tbody tr:hover td { background-color: rgba(30, 41, 59, .45); }
+      .matrix-table tbody tr:hover .sticky-col { background: var(--surface-alt); }
+      .day-cell { padding: 5px 3px; text-align: center; }
+      .status-chip { width: 50px; min-height: 27px; padding: 3px 2px; border: 1px solid transparent; border-radius: 7px; cursor: pointer; font-size: .62rem; font-weight: 800; }
+      .chip-full { background: var(--green); color: #022c22; }
+      .chip-code-db { border-color: rgba(59, 130, 246, .4); background: var(--blue-bg); color: #60a5fa; }
+      .chip-partial { border-color: rgba(245, 158, 11, .4); background: var(--amber-bg); color: #fbbf24; }
+      .chip-empty { background: rgba(30, 41, 59, .55); color: var(--muted); }
+      .summary-cell { min-width: 65px; padding: 8px; border-left: 1px solid var(--border-strong); color: #34d399; font-size: .78rem; font-weight: 750; text-align: center; }
+
+      .log-table { font-size: .8rem; }
+      .log-table th { position: sticky; top: 0; padding: 10px 12px; background: var(--surface-alt); color: var(--text-secondary); font-size: .68rem; letter-spacing: .04em; text-align: left; text-transform: uppercase; white-space: nowrap; }
+      .log-table td { padding: 10px 12px; vertical-align: top; }
+      .log-table tbody tr:hover td { background: rgba(30, 41, 59, .4); }
+      .yn-badge { display: inline-flex; padding: 2px 8px; border: 1px solid rgba(100, 116, 139, .25); border-radius: 99px; background: rgba(100, 116, 139, .14); color: var(--muted); font-size: .7rem; font-weight: 700; white-space: nowrap; }
+      .yn-yes { border-color: rgba(16, 185, 129, .35); background: var(--green-bg); color: #34d399; }
+      .empty { padding: 20px; color: var(--text-secondary); text-align: center; }
+
+      .workflow {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        padding: 18px 20px;
+        border: 1px solid rgba(99, 102, 241, .35);
+        border-radius: 16px;
+        background: linear-gradient(135deg, #0f172a, #172554);
+      }
+      .workflow h2 { margin: 0 0 5px; color: #34d399; font-size: .93rem; }
+      .workflow p { margin: 0; color: #cbd5e1; font-size: .8rem; }
+      footer { padding: 14px 20px; border-top: 1px solid var(--border); color: var(--muted); font-size: .74rem; text-align: center; }
+
+      .modal-backdrop { position: fixed; inset: 0; z-index: 40; display: none; align-items: center; justify-content: center; padding: 16px; background: rgba(2, 6, 23, .8); backdrop-filter: blur(4px); }
+      .modal-backdrop.open { display: flex; }
+      .modal { width: min(460px, 100%); padding: 20px; border: 1px solid var(--border-strong); border-radius: 16px; background: var(--surface); box-shadow: 0 24px 48px rgba(0, 0, 0, .55); }
+      .modal-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-bottom: 12px; margin-bottom: 14px; border-bottom: 1px solid var(--border); }
+      .modal-header h2 { margin: 0; font-size: 1rem; }
+      .icon-button { border: 0; background: transparent; color: var(--text-secondary); cursor: pointer; font-size: 1.3rem; }
+      .project-list { max-height: 330px; overflow-y: auto; border: 1px solid var(--border-strong); border-radius: 10px; }
+      .project-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 11px; border-bottom: 1px solid var(--border); }
+      .project-row:last-child { border-bottom: 0; }
+      .project-row-name { overflow: hidden; font-size: .82rem; text-overflow: ellipsis; white-space: nowrap; }
+      .btn-danger { flex: 0 0 auto; border-color: rgba(244, 63, 94, .4); background: rgba(244, 63, 94, .14); color: #fb7185; }
+      .confirm-copy { color: var(--text-secondary); font-size: .86rem; }
+      .confirm-copy strong { color: var(--text); overflow-wrap: anywhere; }
+      .project-error { min-height: 20px; margin: 8px 0 0; color: #fb7185; font-size: .78rem; }
+      .check-list { display: grid; gap: 9px; margin-bottom: 14px; }
+      .check-row { display: flex; align-items: center; justify-content: space-between; padding: 11px 13px; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--surface-alt); cursor: pointer; }
+      .check-row input { width: 18px; height: 18px; accent-color: var(--green); }
+      .form-label { display: block; margin: 0 0 6px; color: var(--text-secondary); font-size: .77rem; font-weight: 650; }
+      textarea { width: 100%; min-height: 72px; padding: 9px 11px; resize: vertical; }
+      .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+      .toast { position: fixed; right: 18px; bottom: 18px; z-index: 60; max-width: min(420px, calc(100vw - 36px)); padding: 11px 15px; border-radius: 10px; background: var(--green); color: #022c22; font-size: .82rem; font-weight: 750; box-shadow: 0 10px 25px rgba(0, 0, 0, .4); }
+      .toast.error { background: #f43f5e; color: white; }
+      [hidden] { display: none !important; }
+
+      @media (max-width: 1050px) {
+        .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+        .today-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      }
+      @media (max-width: 650px) {
+        .header-inner, main { padding-right: 12px; padding-left: 12px; }
+        .header-controls { width: 100%; }
+        .header-controls input[type="month"] { flex: 1; min-width: 130px; }
+        .kpi-grid, .today-grid { grid-template-columns: 1fr; }
+        .brand-title { font-size: .9rem; }
+        .card { padding: 14px; }
+        .matrix-heading { padding: 15px 13px; }
+        .legend { align-items: flex-start; }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="header-inner">
+        <div class="brand">
+          <div class="brand-icon" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+              <ellipse cx="12" cy="5" rx="9" ry="3"></ellipse>
+              <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path>
+              <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path>
+            </svg>
+          </div>
+          <div>
+            <div class="brand-title">Code + DB Backup Tracker <span class="badge">Google Sheet</span></div>
+            <div class="brand-sub">সোর্স কোড, ডাটাবেস ও GitHub ব্যাকআপের হিসাব</div>
+          </div>
+        </div>
+        <div class="header-controls">
+          <button id="previousMonth" class="btn btn-outline btn-icon" type="button" aria-label="আগের মাস" disabled>◀</button>
+          <input id="reportMonth" type="month" aria-label="মাস নির্বাচন" disabled>
+          <button id="nextMonth" class="btn btn-outline btn-icon" type="button" aria-label="পরের মাস" disabled>▶</button>
+          <button id="addWebsiteButton" class="btn btn-indigo" type="button">+ ওয়েবসাইট যোগ</button>
+          <button id="manageWebsitesButton" class="btn btn-outline" type="button">ওয়েবসাইট ম্যানেজ</button>
+          <button id="downloadButton" class="btn btn-primary" type="button" disabled>
+            <span aria-hidden="true">⬇</span> CSV ডাউনলোড
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <section class="kpi-grid" aria-label="মাসিক সারাংশ">
+        <div class="card kpi-card">
+          <div><div class="kpi-label">মোট ওয়েবসাইট</div><div class="kpi-value" id="kpiProjects">0</div><div class="kpi-sub">ট্র্যাক করা প্রজেক্ট</div></div>
+          <div class="kpi-icon" aria-hidden="true">▣</div>
+        </div>
+        <div class="card kpi-card">
+          <div><div class="kpi-label">আজ সব ব্যাকআপ সম্পন্ন</div><div class="kpi-value" id="kpiTodayDone" style="color:var(--green)">0 / 0</div><div class="kpi-sub" id="todayDateLabel">আজকের অবস্থা</div></div>
+          <div class="kpi-icon" style="background:var(--green-bg);color:var(--green)" aria-hidden="true">✓</div>
+        </div>
+        <div class="card kpi-card">
+          <div><div class="kpi-label">আজ বাকি</div><div class="kpi-value" id="kpiTodayPending" style="color:var(--amber)">0</div><div class="kpi-sub">তিনটি কাজই সম্পন্ন হয়নি</div></div>
+          <div class="kpi-icon" style="background:var(--amber-bg);color:var(--amber)" aria-hidden="true">◷</div>
+        </div>
+        <div class="card kpi-card">
+          <div style="width:100%">
+            <div class="kpi-label">মাসিক সম্পন্নের হার</div>
+            <div class="kpi-value" id="kpiMonthlyRate" style="color:#a5b4fc">0%</div>
+            <div class="kpi-sub" id="kpiMonthlySub">0টি সম্পূর্ণ ব্যাকআপ</div>
+            <div class="progress"><span id="monthlyProgress" style="width:0%"></span></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="section-header">
+          <div>
+            <div class="section-title">আজকের দ্রুত চেক-ইন <span class="brand-sub">(এক ক্লিকে সংরক্ষণ)</span></div>
+            <div class="section-desc">প্রতিটি সাইটের Code, DB বা GitHub বাটনে চাপলে Google Sheet-এ সাথে সাথে সেভ হবে।</div>
+          </div>
+          <button id="jumpToToday" class="btn btn-outline" type="button">আজকের তারিখ</button>
+        </div>
+        <div id="todayGrid" class="today-grid"></div>
+      </section>
+
+      <section class="card matrix-card">
+        <div class="matrix-heading">
+          <div>
+            <div class="section-title" id="matrixHeading">মাসিক ব্যাকআপ ক্যালেন্ডার</div>
+            <div class="section-desc">তারিখের ঘরে চাপ দিয়ে Source Code, Database, GitHub Push ও নোট পরিবর্তন করুন।</div>
+          </div>
+          <div class="legend" aria-label="স্ট্যাটাস চিহ্ন">
+            <span class="legend-item"><i class="swatch" style="background:var(--green)"></i> সব সম্পন্ন</span>
+            <span class="legend-item"><i class="swatch" style="background:var(--blue)"></i> Code + DB</span>
+            <span class="legend-item"><i class="swatch" style="background:var(--amber)"></i> আংশিক</span>
+            <span class="legend-item"><i class="swatch" style="background:#334155"></i> বাকি</span>
+          </div>
+        </div>
+        <div class="matrix-wrapper">
+          <table class="matrix-table">
+            <thead><tr id="matrixHead"></tr></thead>
+            <tbody id="matrixBody"></tbody>
+          </table>
+          <div id="matrixEmpty" class="empty" hidden>রিপোর্ট লোড হচ্ছে…</div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="section-header">
+          <div>
+            <div class="section-title">ব্যাকআপের বিস্তারিত লগ</div>
+            <div class="section-desc">নির্বাচিত মাসের সাইটভিত্তিক Source Code, Database ও GitHub Push-এর ইতিহাস।</div>
+          </div>
+          <select id="projectFilter" aria-label="প্রজেক্ট অনুযায়ী ফিল্টার">
+            <option value="ALL">সব ওয়েবসাইট</option>
+          </select>
+        </div>
+        <div class="table-wrapper">
+          <table class="log-table">
+            <thead><tr><th>তারিখ</th><th>সময়</th><th>প্রজেক্ট / সাইট</th><th>Source Code</th><th>Database</th><th>GitHub Push</th><th>নোট</th></tr></thead>
+            <tbody id="activityBody"></tbody>
+          </table>
+          <div id="activityEmpty" class="empty" hidden>এই মাসে এখনো কোনো ব্যাকআপ এন্ট্রি নেই।</div>
+        </div>
+      </section>
+
+      <section class="workflow">
+        <div>
+          <h2>ব্যাকআপ ও GitHub workflow</h2>
+          <p>Source Code ও Database ব্যাকআপ নিয়ে তারপর GitHub-এ push করুন। প্রতিটি ধাপ শেষ হলে এখানে টিক দিন; CSV ডাউনলোড করে মাসিক হিসাবও রেখে দিতে পারবেন।</p>
+        </div>
+      </section>
+    </main>
+
+    <div id="modalBackdrop" class="modal-backdrop">
+      <section class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+        <div class="modal-header">
+          <h2 id="modalTitle">ব্যাকআপ এন্ট্রি</h2>
+          <button id="closeModal" class="icon-button" type="button" aria-label="বন্ধ করুন">×</button>
+        </div>
+        <div class="check-list">
+          <label class="check-row"><span>Source Code (কোড ব্যাকআপ)</span><input id="modalSourceCode" type="checkbox"></label>
+          <label class="check-row"><span>Database (ডাটাবেস ব্যাকআপ)</span><input id="modalDatabase" type="checkbox"></label>
+          <label class="check-row"><span>GitHub Push</span><input id="modalGithubPush" type="checkbox"></label>
+        </div>
+        <label class="form-label" for="modalNotes">নোট (ঐচ্ছিক)</label>
+        <textarea id="modalNotes" maxlength="2000" placeholder="ফাইলের নাম, commit বা অন্য তথ্য"></textarea>
+        <div class="modal-actions">
+          <button id="cancelModal" class="btn btn-outline" type="button">বাতিল</button>
+          <button id="saveModal" class="btn btn-primary" type="button">সংরক্ষণ</button>
+        </div>
+      </section>
+    </div>
+    <div id="projectModalBackdrop" class="modal-backdrop">
+      <section class="modal" role="dialog" aria-modal="true" aria-labelledby="projectModalTitle">
+        <div class="modal-header">
+          <h2 id="projectModalTitle">নতুন ওয়েবসাইট / প্রজেক্ট যোগ করুন</h2>
+          <button id="closeProjectModal" class="icon-button" type="button" aria-label="বন্ধ করুন">×</button>
+        </div>
+        <label class="form-label" for="newWebsiteName">ওয়েবসাইট বা প্রজেক্টের নাম</label>
+        <input id="newWebsiteName" type="text" maxlength="100" placeholder="যেমন: example.com" autocomplete="off">
+        <p id="projectMessage" class="section-desc" role="status" aria-live="polite"></p>
+        <div class="modal-actions">
+          <button id="cancelProjectModal" class="btn btn-outline" type="button">বাতিল</button>
+          <button id="saveProjectButton" class="btn btn-primary" type="button">যোগ করুন</button>
+        </div>
+      </section>
+    </div>
+    <div id="manageProjectsBackdrop" class="modal-backdrop">
+      <section class="modal" role="dialog" aria-modal="true" aria-labelledby="manageProjectsTitle">
+        <div class="modal-header">
+          <h2 id="manageProjectsTitle">ওয়েবসাইট ম্যানেজ করুন</h2>
+          <button id="closeManageProjects" class="icon-button" type="button" aria-label="বন্ধ করুন">×</button>
+        </div>
+        <div id="manageProjectsList" class="project-list"></div>
+        <p class="section-desc">মুছলে ওই সাইটের সব backup history-ও স্থায়ীভাবে মুছে যাবে।</p>
+        <div class="modal-actions">
+          <button id="doneManageProjects" class="btn btn-outline" type="button">বন্ধ করুন</button>
+        </div>
+      </section>
+    </div>
+    <div id="deleteConfirmBackdrop" class="modal-backdrop">
+      <section class="modal" role="alertdialog" aria-modal="true" aria-labelledby="deleteConfirmTitle">
+        <div class="modal-header">
+          <h2 id="deleteConfirmTitle">স্থায়ীভাবে মুছে ফেলবেন?</h2>
+        </div>
+        <p id="deleteConfirmText" class="confirm-copy"></p>
+        <p id="deleteMessage" class="project-error" role="status" aria-live="polite"></p>
+        <div class="modal-actions">
+          <button id="cancelDelete" class="btn btn-outline" type="button">না, বাতিল</button>
+          <button id="confirmDelete" class="btn btn-danger" type="button">হ্যাঁ, মুছুন</button>
+        </div>
+      </section>
+    </div>
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+    <footer>Backup Tracker · ডেটা আপনার Google Sheet-এ সংরক্ষিত হয়</footer>
+
+    <script>
+      var appData = null;
+      var currentRows = [];
+      var todayRows = [];
+      var activeEntry = null;
+      var pendingDeleteWebsite = null;
+      var toastTimer = null;
+
+      function element(id) {
+        return document.getElementById(id);
+      }
+
+      function isComplete(row) {
+        return !!(row && row.sourceCode && row.database && row.githubPush);
+      }
+
+      function showToast(message, isError) {
+        var toast = element('toast');
+        toast.textContent = message;
+        toast.className = isError ? 'toast error' : 'toast';
+        toast.hidden = false;
+        window.clearTimeout(toastTimer);
+        toastTimer = window.setTimeout(function () { toast.hidden = true; }, 3200);
+      }
+
+      function dateString(year, monthIndex, day) {
+        return year + '-' + String(monthIndex + 1).padStart(2, '0') + '-' + String(day).padStart(2, '0');
+      }
+
+      function selectedMonthParts() {
+        var parts = element('reportMonth').value.split('-').map(Number);
+        return { year: parts[0], monthIndex: parts[1] - 1 };
+      }
+
+      function selectedMonthLabel() {
+        var parts = selectedMonthParts();
+        return new Date(parts.year, parts.monthIndex, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+      }
+
+      function changeMonth(offset) {
+        if (!element('reportMonth').value) return;
+        var parts = selectedMonthParts();
+        var date = new Date(parts.year, parts.monthIndex + offset, 1);
+        element('reportMonth').value = dateString(date.getFullYear(), date.getMonth(), 1).slice(0, 7);
+        loadMonth();
+      }
+
+      function loadMonth() {
+        var month = element('reportMonth').value;
+        if (!month) return;
+        element('downloadButton').disabled = true;
+        element('matrixHeading').textContent = selectedMonthLabel() + ' · মাসিক ব্যাকআপ ক্যালেন্ডার';
+        element('matrixEmpty').hidden = false;
+        element('matrixEmpty').textContent = 'রিপোর্ট লোড হচ্ছে…';
+        element('matrixBody').textContent = '';
+        element('activityBody').textContent = '';
+
+        google.script.run
+          .withSuccessHandler(function (report) {
+            currentRows = report.rows || [];
+            element('downloadButton').disabled = false;
+            renderDashboard(report.summary || {});
+            renderMatrix();
+            renderActivity();
+          })
+          .withFailureHandler(function (error) {
+            element('matrixEmpty').hidden = false;
+            element('matrixEmpty').textContent = 'রিপোর্ট লোড করা যায়নি।';
+            showToast(error.message || 'মাসিক রিপোর্ট লোড করা যায়নি।', true);
+          })
+          .getMonthlyReport(month);
+      }
+
+      function loadToday() {
+        var month = appData.today.slice(0, 7);
+        google.script.run
+          .withSuccessHandler(function (report) {
+            todayRows = (report.rows || []).filter(function (row) { return row.date === appData.today; });
+            renderTodayGrid();
+            updateKpis();
+          })
+          .withFailureHandler(function (error) {
+            showToast(error.message || 'আজকের এন্ট্রি লোড করা যায়নি।', true);
+          })
+          .getMonthlyReport(month);
+      }
+
+      function rowForSite(rows, site) {
+        return rows.find(function (row) { return row.website === site; }) || null;
+      }
+
+      function renderDashboard(summary) {
+        element('kpiProjects').textContent = appData.sites.length;
+        var parts = selectedMonthParts();
+        var days = new Date(parts.year, parts.monthIndex + 1, 0).getDate();
+        var complete = summary.complete || 0;
+        var totalPossible = days * appData.sites.length;
+        var rate = totalPossible ? Math.round(complete * 100 / totalPossible) : 0;
+        element('kpiMonthlyRate').textContent = rate + '%';
+        element('kpiMonthlySub').textContent = complete + 'টি সম্পূর্ণ এন্ট্রি · ' + (summary.entries || 0) + 'টি মোট এন্ট্রি';
+        element('monthlyProgress').style.width = Math.min(rate, 100) + '%';
+      }
+
+      function updateKpis() {
+        if (!appData) return;
+        var done = appData.sites.filter(function (site) { return isComplete(rowForSite(todayRows, site)); }).length;
+        element('kpiTodayDone').textContent = done + ' / ' + appData.sites.length;
+        element('kpiTodayPending').textContent = appData.sites.length - done;
+        element('todayDateLabel').textContent = appData.today;
+      }
+
+      function renderTodayGrid() {
+        var grid = element('todayGrid');
+        grid.textContent = '';
+        appData.sites.forEach(function (site) {
+          var item = document.createElement('div');
+          var current = rowForSite(todayRows, site);
+          item.className = 'today-item' + (isComplete(current) ? ' all-done' : '');
+
+          var top = document.createElement('div');
+          top.className = 'today-top';
+          var name = document.createElement('span');
+          name.className = 'today-name';
+          name.textContent = site;
+          name.title = site;
+          var time = document.createElement('span');
+          time.className = 'today-time';
+          time.textContent = current && current.updatedAt ? current.updatedAt.slice(-5) : '';
+          top.appendChild(name);
+          top.appendChild(time);
+          item.appendChild(top);
+
+          var pills = document.createElement('div');
+          pills.className = 'toggle-pills';
+          [
+            { field: 'sourceCode', label: 'Code', active: 'active-code' },
+            { field: 'database', label: 'DB', active: 'active-db' },
+            { field: 'githubPush', label: 'GitHub', active: 'active-git' },
+          ].forEach(function (choice) {
+            var button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'pill' + (current && current[choice.field] ? ' ' + choice.active : '');
+            button.textContent = choice.label;
+            button.setAttribute('aria-pressed', current && current[choice.field] ? 'true' : 'false');
+            button.addEventListener('click', function () { toggleTodayStatus(site, choice.field, button); });
+            pills.appendChild(button);
+          });
+          item.appendChild(pills);
+          grid.appendChild(item);
+        });
+      }
+
+      function toggleTodayStatus(site, field, clickedButton) {
+        var previous = rowForSite(todayRows, site) || {
+          date: appData.today,
+          website: site,
+          sourceCode: false,
+          database: false,
+          githubPush: false,
+          notes: '',
+        };
+        var entry = {
+          date: appData.today,
+          website: site,
+          sourceCode: previous.sourceCode,
+          database: previous.database,
+          githubPush: previous.githubPush,
+          notes: previous.notes || '',
+        };
+        entry[field] = !entry[field];
+        var card = clickedButton.closest('.today-item');
+        Array.prototype.forEach.call(card.querySelectorAll('button'), function (button) { button.disabled = true; });
+
+        google.script.run
+          .withSuccessHandler(function (result) {
+            var updated = {
+              date: entry.date,
+              website: entry.website,
+              sourceCode: entry.sourceCode,
+              database: entry.database,
+              githubPush: entry.githubPush,
+              notes: entry.notes,
+              updatedAt: result.updatedAt,
+            };
+            todayRows = todayRows.filter(function (row) { return row.website !== site; });
+            todayRows.push(updated);
+            renderTodayGrid();
+            updateKpis();
+            if (element('reportMonth').value === appData.today.slice(0, 7)) loadMonth();
+            showToast(site + ' · ' + fieldLabel(field) + ' সংরক্ষণ হয়েছে।', false);
+          })
+          .withFailureHandler(function (error) {
+            Array.prototype.forEach.call(card.querySelectorAll('button'), function (button) { button.disabled = false; });
+            showToast(error.message || 'স্ট্যাটাস সংরক্ষণ করা যায়নি।', true);
+          })
+          .saveBackupEntry(entry);
+      }
+
+      function fieldLabel(field) {
+        return { sourceCode: 'Source Code', database: 'Database', githubPush: 'GitHub Push' }[field];
+      }
+
+      function renderMatrix() {
+        var parts = selectedMonthParts();
+        var daysInMonth = new Date(parts.year, parts.monthIndex + 1, 0).getDate();
+        var head = element('matrixHead');
+        var body = element('matrixBody');
+        head.textContent = '';
+        body.textContent = '';
+
+        var projectHeading = document.createElement('th');
+        projectHeading.className = 'sticky-corner';
+        projectHeading.textContent = 'প্রজেক্ট / ওয়েবসাইট';
+        head.appendChild(projectHeading);
+        for (var day = 1; day <= daysInMonth; day++) {
+          var header = document.createElement('th');
+          var date = new Date(parts.year, parts.monthIndex, day);
+          header.textContent = day;
+          if (dateString(parts.year, parts.monthIndex, day) === appData.today) header.classList.add('is-today');
+          if (date.getDay() === 5) header.classList.add('is-friday');
+          header.title = date.toLocaleDateString();
+          head.appendChild(header);
+        }
+        var fullHeading = document.createElement('th');
+        fullHeading.textContent = 'সম্পন্ন';
+        head.appendChild(fullHeading);
+
+        appData.sites.forEach(function (site) {
+          var tr = document.createElement('tr');
+          tr.className = 'matrix-row';
+          var project = document.createElement('td');
+          project.className = 'sticky-col project-cell';
+          project.textContent = site;
+          project.title = site;
+          tr.appendChild(project);
+          var fullCount = 0;
+
+          for (var day = 1; day <= daysInMonth; day++) {
+            var dateKey = dateString(parts.year, parts.monthIndex, day);
+            var entry = currentRows.find(function (row) { return row.date === dateKey && row.website === site; }) || null;
+            if (isComplete(entry)) fullCount++;
+            var cell = document.createElement('td');
+            cell.className = 'day-cell';
+            var chip = document.createElement('button');
+            chip.type = 'button';
+            chip.className = 'status-chip ' + statusClass(entry);
+            chip.textContent = statusText(entry);
+            chip.title = dateKey + ' · ' + site + ' · ' + statusDescription(entry);
+            chip.setAttribute('aria-label', chip.title);
+            chip.addEventListener('click', (function (selectedDate, selectedSite) {
+              return function () { openEntryModal(selectedDate, selectedSite); };
+            })(dateKey, site));
+            cell.appendChild(chip);
+            tr.appendChild(cell);
+          }
+
+          var total = document.createElement('td');
+          total.className = 'summary-cell';
+          total.textContent = fullCount;
+          tr.appendChild(total);
+          body.appendChild(tr);
+        });
+        element('matrixEmpty').hidden = true;
+      }
+
+      function statusClass(entry) {
+        if (!entry || (!entry.sourceCode && !entry.database && !entry.githubPush)) return 'chip-empty';
+        if (isComplete(entry)) return 'chip-full';
+        if (entry.sourceCode && entry.database && !entry.githubPush) return 'chip-code-db';
+        return 'chip-partial';
+      }
+
+      function statusText(entry) {
+        if (!entry || (!entry.sourceCode && !entry.database && !entry.githubPush)) return '—';
+        if (isComplete(entry)) return '✓ সব';
+        if (entry.sourceCode && entry.database && !entry.githubPush) return 'Code+DB';
+        return 'আংশিক';
+      }
+
+      function statusDescription(entry) {
+        return [
+          'Code ' + (entry && entry.sourceCode ? '✓' : '–'),
+          'DB ' + (entry && entry.database ? '✓' : '–'),
+          'GitHub ' + (entry && entry.githubPush ? '✓' : '–'),
+        ].join(' · ');
+      }
+
+      function openEntryModal(date, website) {
+        activeEntry = { date: date, website: website };
+        element('modalTitle').textContent = website + ' · ' + date;
+        element('modalSourceCode').checked = false;
+        element('modalDatabase').checked = false;
+        element('modalGithubPush').checked = false;
+        element('modalNotes').value = '';
+        element('saveModal').disabled = true;
+        element('modalBackdrop').classList.add('open');
+
+        var existing = currentRows.find(function (row) { return row.date === date && row.website === website; });
+        if (existing) {
+          setModalEntry(existing);
+          element('saveModal').disabled = false;
+          return;
+        }
+
+        google.script.run
+          .withSuccessHandler(function (entry) {
+            if (!activeEntry || activeEntry.date !== date || activeEntry.website !== website) return;
+            if (entry) setModalEntry(entry);
+            element('saveModal').disabled = false;
+          })
+          .withFailureHandler(function (error) {
+            showToast(error.message || 'এন্ট্রি লোড করা যায়নি।', true);
+            element('saveModal').disabled = false;
+          })
+          .getBackupEntry(date, website);
+      }
+
+      function setModalEntry(entry) {
+        element('modalSourceCode').checked = !!entry.sourceCode;
+        element('modalDatabase').checked = !!entry.database;
+        element('modalGithubPush').checked = !!entry.githubPush;
+        element('modalNotes').value = entry.notes || '';
+      }
+
+      function closeEntryModal() {
+        activeEntry = null;
+        element('modalBackdrop').classList.remove('open');
+      }
+
+      function saveModalEntry() {
+        if (!activeEntry) return;
+        var entry = {
+          date: activeEntry.date,
+          website: activeEntry.website,
+          sourceCode: element('modalSourceCode').checked,
+          database: element('modalDatabase').checked,
+          githubPush: element('modalGithubPush').checked,
+          notes: element('modalNotes').value,
+        };
+        element('saveModal').disabled = true;
+        google.script.run
+          .withSuccessHandler(function () {
+            closeEntryModal();
+            showToast('ব্যাকআপ এন্ট্রি সংরক্ষণ হয়েছে।', false);
+            loadMonth();
+            if (entry.date === appData.today) loadToday();
+          })
+          .withFailureHandler(function (error) {
+            element('saveModal').disabled = false;
+            showToast(error.message || 'এন্ট্রি সংরক্ষণ করা যায়নি।', true);
+          })
+          .saveBackupEntry(entry);
+      }
+
+      function renderActivity() {
+        var body = element('activityBody');
+        var selectedProject = element('projectFilter').value;
+        body.textContent = '';
+        var rows = currentRows.filter(function (row) {
+          return selectedProject === 'ALL' || row.website === selectedProject;
+        });
+        rows.forEach(function (entry) {
+          var row = document.createElement('tr');
+          appendTextCell(row, entry.date);
+          appendTextCell(row, entry.updatedAt ? entry.updatedAt.slice(-5) : '—');
+          appendTextCell(row, entry.website);
+          appendBadgeCell(row, entry.sourceCode);
+          appendBadgeCell(row, entry.database);
+          appendBadgeCell(row, entry.githubPush);
+          appendTextCell(row, entry.notes || '—');
+          body.appendChild(row);
+        });
+        element('activityEmpty').hidden = rows.length > 0;
+      }
+
+      function appendTextCell(row, text) {
+        var cell = document.createElement('td');
+        cell.textContent = text;
+        row.appendChild(cell);
+      }
+
+      function appendBadgeCell(row, done) {
+        var cell = document.createElement('td');
+        var badge = document.createElement('span');
+        badge.className = 'yn-badge' + (done ? ' yn-yes' : '');
+        badge.textContent = done ? '✓ সম্পন্ন' : 'বাকি';
+        cell.appendChild(badge);
+        row.appendChild(cell);
+      }
+
+      function csvCell(value) {
+        var text = String(value == null ? '' : value);
+        if (/^[=+\-@]/.test(text)) text = "'" + text;
+        return '"' + text.replace(/"/g, '""') + '"';
+      }
+
+      function downloadCsv() {
+        var month = element('reportMonth').value;
+        var data = [['Date', 'Website', 'Source Code', 'Database', 'GitHub Push', 'Notes', 'Updated At']];
+        currentRows.forEach(function (row) {
+          data.push([
+            row.date,
+            row.website,
+            row.sourceCode ? 'Complete' : 'Pending',
+            row.database ? 'Complete' : 'Pending',
+            row.githubPush ? 'Complete' : 'Pending',
+            row.notes,
+            row.updatedAt,
+          ]);
+        });
+        var csv = '\uFEFF' + data.map(function (line) {
+          return line.map(csvCell).join(',');
+        }).join('\r\n');
+        var url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+        var link = document.createElement('a');
+        link.href = url;
+        link.download = 'backup-report-' + month + '.csv';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        window.setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+      }
+
+      function populateProjectFilter() {
+        refreshProjectFilter();
+      }
+
+      function refreshProjectFilter() {
+        var filter = element('projectFilter');
+        var selected = filter.value;
+        filter.textContent = '';
+        var allOption = document.createElement('option');
+        allOption.value = 'ALL';
+        allOption.textContent = 'সব ওয়েবসাইট';
+        filter.appendChild(allOption);
+        appData.sites.forEach(function (site) {
+          var option = document.createElement('option');
+          option.value = site;
+          option.textContent = site;
+          filter.appendChild(option);
+        });
+        filter.value = appData.sites.indexOf(selected) !== -1 ? selected : 'ALL';
+      }
+
+      function openProjectModal() {
+        element('newWebsiteName').value = '';
+        element('projectMessage').textContent = '';
+        element('saveProjectButton').disabled = false;
+        element('projectModalBackdrop').classList.add('open');
+        element('newWebsiteName').focus();
+      }
+
+      function closeProjectModal() {
+        element('projectModalBackdrop').classList.remove('open');
+      }
+
+      function openManageProjects() {
+        renderManageProjects();
+        element('manageProjectsBackdrop').classList.add('open');
+      }
+
+      function closeManageProjects() {
+        element('manageProjectsBackdrop').classList.remove('open');
+      }
+
+      function renderManageProjects() {
+        var list = element('manageProjectsList');
+        list.textContent = '';
+        if (appData.sites.length === 0) {
+          var empty = document.createElement('p');
+          empty.className = 'empty';
+          empty.textContent = 'এখনো কোনো ওয়েবসাইট যোগ করা হয়নি।';
+          list.appendChild(empty);
+          return;
+        }
+
+        appData.sites.forEach(function (site) {
+          var row = document.createElement('div');
+          row.className = 'project-row';
+          var name = document.createElement('span');
+          name.className = 'project-row-name';
+          name.textContent = site;
+          name.title = site;
+          var button = document.createElement('button');
+          button.type = 'button';
+          button.className = 'btn btn-danger';
+          button.textContent = 'মুছুন';
+          button.addEventListener('click', function () { askDeleteWebsite(site); });
+          row.appendChild(name);
+          row.appendChild(button);
+          list.appendChild(row);
+        });
+      }
+
+      function askDeleteWebsite(website) {
+        pendingDeleteWebsite = website;
+        element('deleteConfirmText').textContent = '';
+        var message = document.createElement('span');
+        message.textContent = '“';
+        var name = document.createElement('strong');
+        name.textContent = website;
+        var ending = document.createTextNode('” এবং এর সব backup record মুছে যাবে। এটি ফেরত আনা যাবে না।');
+        element('deleteConfirmText').appendChild(message);
+        element('deleteConfirmText').appendChild(name);
+        element('deleteConfirmText').appendChild(ending);
+        element('deleteMessage').textContent = '';
+        element('confirmDelete').disabled = false;
+        element('deleteConfirmBackdrop').classList.add('open');
+      }
+
+      function closeDeleteConfirmation() {
+        pendingDeleteWebsite = null;
+        element('deleteConfirmBackdrop').classList.remove('open');
+      }
+
+      function confirmDeleteWebsite() {
+        if (!pendingDeleteWebsite) return;
+        var website = pendingDeleteWebsite;
+        element('confirmDelete').disabled = true;
+        element('cancelDelete').disabled = true;
+        element('deleteMessage').textContent = 'মুছে ফেলা হচ্ছে…';
+        google.script.run
+          .withSuccessHandler(function (result) {
+            appData.sites = result.sites;
+            currentRows = currentRows.filter(function (row) { return row.website !== website; });
+            todayRows = todayRows.filter(function (row) { return row.website !== website; });
+            refreshProjectFilter();
+            closeDeleteConfirmation();
+            renderManageProjects();
+            loadMonth();
+            loadToday();
+            element('cancelDelete').disabled = false;
+            showToast('সাইট ও ' + result.deletedEntries + 'টি backup record মুছে ফেলা হয়েছে।', false);
+          })
+          .withFailureHandler(function (error) {
+            element('confirmDelete').disabled = false;
+            element('cancelDelete').disabled = false;
+            element('deleteMessage').textContent = error.message || 'সাইট মুছে ফেলা যায়নি।';
+          })
+          .deleteWebsite(website);
+      }
+
+      function saveNewWebsite() {
+        var name = element('newWebsiteName').value.trim();
+        if (!name) {
+          element('projectMessage').textContent = 'ওয়েবসাইট বা প্রজেক্টের নাম লিখুন।';
+          return;
+        }
+
+        element('saveProjectButton').disabled = true;
+        element('projectMessage').textContent = 'সংরক্ষণ হচ্ছে…';
+        google.script.run
+          .withSuccessHandler(function (result) {
+            appData.sites = result.sites;
+            refreshProjectFilter();
+            closeProjectModal();
+            loadMonth();
+            loadToday();
+            showToast('নতুন ওয়েবসাইট যোগ হয়েছে।', false);
+          })
+          .withFailureHandler(function (error) {
+            element('saveProjectButton').disabled = false;
+            element('projectMessage').textContent = error.message || 'ওয়েবসাইট যোগ করা যায়নি।';
+          })
+          .addWebsite(name);
+      }
+
+      element('reportMonth').addEventListener('change', loadMonth);
+      element('previousMonth').addEventListener('click', function () { changeMonth(-1); });
+      element('nextMonth').addEventListener('click', function () { changeMonth(1); });
+      element('downloadButton').addEventListener('click', downloadCsv);
+      element('projectFilter').addEventListener('change', renderActivity);
+      element('jumpToToday').addEventListener('click', function () {
+        element('reportMonth').value = appData.today.slice(0, 7);
+        loadMonth();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+      element('closeModal').addEventListener('click', closeEntryModal);
+      element('cancelModal').addEventListener('click', closeEntryModal);
+      element('saveModal').addEventListener('click', saveModalEntry);
+      element('addWebsiteButton').addEventListener('click', openProjectModal);
+      element('manageWebsitesButton').addEventListener('click', openManageProjects);
+      element('closeProjectModal').addEventListener('click', closeProjectModal);
+      element('cancelProjectModal').addEventListener('click', closeProjectModal);
+      element('saveProjectButton').addEventListener('click', saveNewWebsite);
+      element('closeManageProjects').addEventListener('click', closeManageProjects);
+      element('doneManageProjects').addEventListener('click', closeManageProjects);
+      element('cancelDelete').addEventListener('click', closeDeleteConfirmation);
+      element('confirmDelete').addEventListener('click', confirmDeleteWebsite);
+      element('newWebsiteName').addEventListener('keydown', function (event) {
+        if (event.key === 'Enter') saveNewWebsite();
+      });
+      element('modalBackdrop').addEventListener('click', function (event) {
+        if (event.target === element('modalBackdrop')) closeEntryModal();
+      });
+      element('projectModalBackdrop').addEventListener('click', function (event) {
+        if (event.target === element('projectModalBackdrop')) closeProjectModal();
+      });
+      element('manageProjectsBackdrop').addEventListener('click', function (event) {
+        if (event.target === element('manageProjectsBackdrop')) closeManageProjects();
+      });
+      element('deleteConfirmBackdrop').addEventListener('click', function (event) {
+        if (event.target === element('deleteConfirmBackdrop')) closeDeleteConfirmation();
+      });
+      document.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape' && activeEntry) closeEntryModal();
+        if (event.key === 'Escape') closeProjectModal();
+        if (event.key === 'Escape') closeManageProjects();
+        if (event.key === 'Escape') closeDeleteConfirmation();
+      });
+
+      google.script.run
+        .withSuccessHandler(function (data) {
+          appData = data;
+          element('reportMonth').value = data.month;
+          element('reportMonth').disabled = false;
+          element('previousMonth').disabled = false;
+          element('nextMonth').disabled = false;
+          populateProjectFilter();
+          loadMonth();
+          loadToday();
+        })
+        .withFailureHandler(function (error) {
+          showToast(error.message || 'অ্যাপ চালু করা যায়নি।', true);
+        })
+        .getWebAppData();
+    </script>
+  </body>
+</html>
