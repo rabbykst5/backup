@@ -1,7 +1,6 @@
-/** @OnlyCurrentDoc */
-
 const BACKUP_SHEET_NAME = 'BackupLog';
 const BACKUP_PROJECTS_SHEET_NAME = 'Projects';
+const BACKUP_SPREADSHEET_PROPERTY = 'BACKUP_SPREADSHEET_ID';
 const BACKUP_HEADERS = [
   'Date',
   'Website',
@@ -23,12 +22,81 @@ const BACKUP_SITES = [
 ];
 
 function doGet() {
-  return HtmlService.createHtmlOutputFromFile('Index')
-    .setTitle('Daily Backup Tracker');
+  const parentOrigin = 'https://rabbykst5.github.io';
+  const bridgeHtml = `<!doctype html>
+    <html>
+      <head><base target="_top"><meta charset="utf-8"></head>
+      <body>
+        <script>
+          (function () {
+            var parentOrigin = '${parentOrigin}';
+            if (window.parent === window) {
+              document.body.textContent = 'এই backend শুধু GitHub Pages tracker-এর সঙ্গে ব্যবহারের জন্য।';
+              return;
+            }
+            var methods = [
+              'getWebAppData',
+              'getMonthlyReport',
+              'getBackupEntry',
+              'saveBackupEntry',
+              'addWebsite',
+              'deleteWebsite'
+            ];
+
+            function sendResponse(requestId, success, value) {
+              window.parent.postMessage({
+                type: 'backup-tracker:response',
+                id: requestId,
+                success: success,
+                value: success ? value : String(value && value.message || value)
+              }, parentOrigin);
+            }
+
+            window.addEventListener('message', function (event) {
+              if (event.origin !== parentOrigin || event.source !== window.parent) return;
+              var request = event.data;
+              if (!request || request.type !== 'backup-tracker:request' ||
+                  typeof request.id !== 'string' || methods.indexOf(request.method) === -1) return;
+
+              var runner = google.script.run
+                .withSuccessHandler(function (value) {
+                  sendResponse(request.id, true, value);
+                })
+                .withFailureHandler(function (error) {
+                  sendResponse(request.id, false, error);
+                });
+              var args = Array.isArray(request.args) ? request.args : [];
+              try {
+                switch (request.method) {
+                  case 'getWebAppData': runner.getWebAppData(); break;
+                  case 'getMonthlyReport': runner.getMonthlyReport(args[0]); break;
+                  case 'getBackupEntry': runner.getBackupEntry(args[0], args[1]); break;
+                  case 'saveBackupEntry': runner.saveBackupEntry(args[0]); break;
+                  case 'addWebsite': runner.addWebsite(args[0]); break;
+                  case 'deleteWebsite': runner.deleteWebsite(args[0]); break;
+                }
+              } catch (error) {
+                sendResponse(request.id, false, error);
+              }
+            });
+
+            window.parent.postMessage({ type: 'backup-tracker:ready' }, parentOrigin);
+          })();
+        </script>
+      </body>
+    </html>`;
+  return HtmlService.createHtmlOutput(bridgeHtml)
+    .setTitle('Backup Tracker Bridge')
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
 
 function setupBackupSheet() {
-  const spreadsheet = getSpreadsheet_();
+  const spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
+  if (!spreadsheet) {
+    throw new Error('Open this Apps Script project from the backup Google Sheet.');
+  }
+  PropertiesService.getScriptProperties()
+    .setProperty(BACKUP_SPREADSHEET_PROPERTY, spreadsheet.getId());
   let sheet = spreadsheet.getSheetByName(BACKUP_SHEET_NAME);
   if (!sheet) {
     sheet = spreadsheet.insertSheet(BACKUP_SHEET_NAME);
@@ -243,10 +311,16 @@ function getMonthlyReport(month) {
 }
 
 function getSpreadsheet_() {
+  const properties = PropertiesService.getScriptProperties();
+  const spreadsheetId = properties.getProperty(BACKUP_SPREADSHEET_PROPERTY);
+  if (spreadsheetId) {
+    return SpreadsheetApp.openById(spreadsheetId);
+  }
   const spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
   if (!spreadsheet) {
-    throw new Error('Open this Apps Script project from the backup Google Sheet.');
+    throw new Error('Run setupBackupSheet from the Google Sheet before deploying the web app.');
   }
+  properties.setProperty(BACKUP_SPREADSHEET_PROPERTY, spreadsheet.getId());
   return spreadsheet;
 }
 
