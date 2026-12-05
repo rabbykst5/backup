@@ -4,14 +4,7 @@ Google Sheet-এ তারিখ ও ওয়েবসাইট ধরে Source C
 
 ## আপনার সাইট/প্রজেক্টের তালিকা
 
-- pos.rsbdsoft.com
-- My-Kushtia-Apps
-- Swastipur-Islamia-Dakhil-Madrasa
-- My-Kushtia-Admin-Larave
-- Electroxen.com
-- mcnetworkbd.com
-- TV-Remote
-- pos.rragrosolutions.com
+
 
 ## Google Sheet ও ওয়েব অ্যাপ চালু করা
 
