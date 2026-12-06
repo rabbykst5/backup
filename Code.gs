@@ -10,7 +10,7 @@ function doGet(e) {
     return createBridgeOutput_();
   }
   ensureInitialized_();
-  return HtmlService.createHtmlOutputFromFile('index')
+  return HtmlService.createHtmlOutputFromFile('Index')
     .setTitle('Backup Tracker');
 }
 
