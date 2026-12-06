@@ -4,12 +4,20 @@ var FIRST_DATA_ROW = 10;
 var PREPARED_ROWS = 500;
 var SPREADSHEET_ID = '';
 var TRACKER_PARENT_ORIGIN = 'https://rabbykst5.github.io';
+var TRACKER_HTML_URL = 'https://raw.githubusercontent.com/rabbykst5/backup/main/index.html';
 
 function doGet(e) {
   if (e && e.parameter && e.parameter.bridge === '1') {
     return createBridgeOutput_();
   }
-  return HtmlService.createHtmlOutputFromFile('index')
+  var response = UrlFetchApp.fetch(TRACKER_HTML_URL, {
+    muteHttpExceptions: true
+  });
+  var status = response.getResponseCode();
+  if (status !== 200) {
+    throw new Error('Backup Tracker HTML load failed (HTTP ' + status + ').');
+  }
+  return HtmlService.createHtmlOutput(response.getContentText())
     .setTitle('Backup Tracker');
 }
 
