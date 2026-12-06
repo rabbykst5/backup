@@ -316,20 +316,117 @@
     <footer>Backup Tracker · ডেটা আপনার সংযুক্ত Google Sheet-এ সংরক্ষিত হয়</footer>
 
     <script>
+      var APPS_SCRIPT_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbyFqYhujEum0q8jcGqV2ddkQf62BEl4KtkN4QAgJh8n0FMylehB37RmWC0g9_PuvcM/exec';
+      var APPS_SCRIPT_PARENT_ORIGIN = 'https://rabbykst5.github.io';
       var appData = null;
       var currentRows = [];
       var todayRows = [];
       var activeEntry = null;
       var toastTimer = null;
+      var backendFrame = null;
+      var backendReady = false;
+      var backendOrigin = '';
+      var pendingBackendCalls = {};
+      var backendCallSequence = 0;
+      var backendWaitTimer = null;
 
       function el(id) { return document.getElementById(id); }
       function runServer(method, args, success, failure) {
-        var runner = google.script.run
-          .withSuccessHandler(success)
-          .withFailureHandler(function (error) {
-            failure(error && error.message ? error.message : 'Apps Script request ব্যর্থ হয়েছে।');
-          });
-        runner[method].apply(runner, args || []);
+        var fail = function (error) {
+          failure(error && error.message ? error.message : String(error || 'Apps Script request ব্যর্থ হয়েছে।'));
+        };
+        try {
+          if (window.google && window.google.script && window.google.script.run) {
+            var runner = window.google.script.run
+              .withSuccessHandler(success)
+              .withFailureHandler(fail);
+            runner[method].apply(runner, args || []);
+            return;
+          }
+          callAppsScript(method, args || []).then(success).catch(fail);
+        } catch (error) {
+          fail(error);
+        }
+      }
+      function isAppsScriptOrigin(origin) {
+        try {
+          var hostname = new URL(origin).hostname;
+          return hostname === 'script.google.com' ||
+            hostname === 'script.googleusercontent.com' ||
+            hostname.endsWith('.script.googleusercontent.com');
+        } catch (error) {
+          return false;
+        }
+      }
+      function callAppsScript(method, args) {
+        if (!backendReady || !backendFrame || !backendOrigin) {
+          return Promise.reject(new Error('Apps Script সংযোগ প্রস্তুত নয়। পেজ refresh করে আবার চেষ্টা করুন।'));
+        }
+        var requestId = 'backup-' + Date.now() + '-' + (++backendCallSequence);
+        return new Promise(function (resolve, reject) {
+          var timer = window.setTimeout(function () {
+            delete pendingBackendCalls[requestId];
+            reject(new Error('Apps Script থেকে উত্তর আসেনি। Deployment access ও version যাচাই করুন।'));
+          }, 30000);
+          pendingBackendCalls[requestId] = { resolve: resolve, reject: reject, timer: timer };
+          try {
+            backendFrame.contentWindow.postMessage({
+              type: 'backup-tracker:request',
+              id: requestId,
+              method: method,
+              args: args
+            }, backendOrigin);
+          } catch (error) {
+            window.clearTimeout(timer);
+            delete pendingBackendCalls[requestId];
+            reject(error);
+          }
+        });
+      }
+      function handleBackendMessage(event) {
+        if (!backendFrame || event.source !== backendFrame.contentWindow ||
+            !isAppsScriptOrigin(event.origin)) return;
+        var message = event.data || {};
+        if (message.type === 'backup-tracker:ready') {
+          backendReady = true;
+          backendOrigin = event.origin;
+          window.clearTimeout(backendWaitTimer);
+          el('connectionStatus').textContent = 'Apps Script সংযুক্ত; Sheet লোড হচ্ছে…';
+          loadApp();
+          return;
+        }
+        if (message.type !== 'backup-tracker:response' || typeof message.id !== 'string') return;
+        var pending = pendingBackendCalls[message.id];
+        if (!pending) return;
+        window.clearTimeout(pending.timer);
+        delete pendingBackendCalls[message.id];
+        if (message.success) pending.resolve(message.value);
+        else pending.reject(new Error(message.value || 'Apps Script request ব্যর্থ হয়েছে।'));
+      }
+      function startBackend() {
+        if (window.google && window.google.script && window.google.script.run) {
+          loadApp();
+          return;
+        }
+        if (window.location.origin !== APPS_SCRIPT_PARENT_ORIGIN) {
+          el('connectionStatus').textContent = 'GitHub Pages URL থেকে খুলুন';
+          toast('Apps Script সংযোগের জন্য GitHub Pages-এর প্রকাশিত URL অথবা Apps Script Web app খুলুন।', true);
+          return;
+        }
+        window.addEventListener('message', handleBackendMessage);
+        backendFrame = document.createElement('iframe');
+        backendFrame.title = 'Google Sheet backend';
+        backendFrame.setAttribute('aria-hidden', 'true');
+        backendFrame.tabIndex = -1;
+        backendFrame.style.cssText = 'position:fixed;width:1px;height:1px;left:-10000px;top:-10000px;border:0;';
+        document.body.appendChild(backendFrame);
+        el('connectionStatus').textContent = 'Apps Script-এ সংযোগ হচ্ছে…';
+        backendWaitTimer = window.setTimeout(function () {
+          if (backendReady) return;
+          el('connectionStatus').textContent = 'Apps Script সংযোগ হয়নি';
+          toast('Apps Script deployment access ও latest version যাচাই করুন।', true);
+        }, 30000);
+        backendFrame.src = APPS_SCRIPT_WEB_APP_URL + '?bridge=1';
       }
       function toast(message, error) {
         el('toast').textContent = message;
@@ -759,7 +856,7 @@
           el('manageBackdrop').classList.remove('open');
         }
       });
-      loadApp();
+      startBackend();
     </script>
   </body>
 </html>

@@ -3,8 +3,12 @@ var WEBSITES_SHEET_NAME = 'Website Registry';
 var FIRST_DATA_ROW = 10;
 var PREPARED_ROWS = 500;
 var SPREADSHEET_ID = '';
+var TRACKER_PARENT_ORIGIN = 'https://rabbykst5.github.io';
 
-function doGet() {
+function doGet(e) {
+  if (e && e.parameter && e.parameter.bridge === '1') {
+    return createBridgeOutput_();
+  }
   ensureInitialized_();
   return HtmlService.createHtmlOutputFromFile('Index')
     .setTitle('Backup Tracker');
@@ -443,4 +447,30 @@ function ensureInitialized_() {
 function createFilterIfAbsent_(range) {
   var sheet = range.getSheet();
   if (!sheet.getFilter()) range.createFilter();
+}
+
+function createBridgeOutput_() {
+  var html = [
+    '<!doctype html><html><head><base target="_top"><meta charset="utf-8">',
+    '<meta name="viewport" content="width=device-width, initial-scale=1">',
+    '<title>Backup Tracker bridge</title></head><body>',
+    '<script>',
+    'var PARENT_ORIGIN=' + JSON.stringify(TRACKER_PARENT_ORIGIN) + ';',
+    'var METHODS={getWebAppData:1,getMonthlyReport:1,getBackupEntry:1,saveBackupEntry:1,addWebsite:1,deleteWebsite:1};',
+    'function respond(id,success,value){parent.postMessage({type:"backup-tracker:response",id:id,success:success,value:value},PARENT_ORIGIN);}',
+    'window.addEventListener("message",function(event){',
+    'if(event.source!==parent||event.origin!==PARENT_ORIGIN)return;',
+    'var request=event.data||{};',
+    'if(request.type!=="backup-tracker:request"||typeof request.id!=="string")return;',
+    'if(!METHODS[request.method]||!Array.isArray(request.args)){respond(request.id,false,"Invalid Apps Script request.");return;}',
+    'try{var runner=google.script.run.withSuccessHandler(function(value){respond(request.id,true,value);}).withFailureHandler(function(error){respond(request.id,false,error&&error.message?error.message:"Apps Script request failed.");});',
+    'runner[request.method].apply(runner,request.args);',
+    '}catch(error){respond(request.id,false,error&&error.message?error.message:"Apps Script request failed.");}',
+    '});',
+    'parent.postMessage({type:"backup-tracker:ready"},PARENT_ORIGIN);',
+    '</script></body></html>'
+  ].join('');
+  return HtmlService.createHtmlOutput(html)
+    .setTitle('Backup Tracker bridge')
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }

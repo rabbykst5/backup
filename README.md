@@ -17,10 +17,23 @@ it does not download files, send Telegram messages, or upload to GitHub itself.
    once. Review and grant the requested Google Sheets permission.
 6. Select **Deploy → New deployment → Web app**. Choose **Execute as: Me** and
    restrict access to yourself or the trusted Google accounts that should use
-   the tracker. Deploy, authorize if prompted, and open the web app URL.
+   the tracker. Deploy, authorize if prompted, and copy the web app URL.
 
 The script creates a formatted `Daily Backup Tracker` tab and a hidden
 `Website Registry` tab. Add your website names in the web app; daily check-ins
 are saved to the spreadsheet immediately. Use **Backup Tracker → Initialize /
 format tracker** in the spreadsheet to restore the layout without clearing
 saved entries.
+
+## Use the GitHub Pages site
+
+The GitHub Pages copy also needs the updated `Index.html` saved as
+`index.html` in the published site. Its Apps Script URL in the HTML must match
+the current web app deployment. The Apps Script deployment must include the
+`bridge=1` handler in `Code.gs`; after changing Apps Script code, deploy a new
+version. The site then relays requests to Apps Script, which saves to the
+spreadsheet configured above.
+
+If the add-site button keeps loading, make sure both the GitHub Pages file and
+the Apps Script deployment are updated, and that the deployment access setting
+allows the signed-in user to use the web app.
