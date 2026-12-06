@@ -9,9 +9,14 @@ function doGet(e) {
   if (e && e.parameter && e.parameter.bridge === '1') {
     return createBridgeOutput_();
   }
-  ensureInitialized_();
-  return HtmlService.createHtmlOutputFromFile('Index')
-    .setTitle('Backup Tracker');
+  var html = [
+    '<!doctype html><html lang="bn"><head><meta charset="utf-8">',
+    '<meta name="viewport" content="width=device-width, initial-scale=1">',
+    '<title>Backup Tracker</title></head><body>',
+    '<p>Backup Tracker খুলতে <a href="https://rabbykst5.github.io/backup/">এখানে চাপুন</a>।</p>',
+    '</body></html>'
+  ].join('');
+  return HtmlService.createHtmlOutput(html).setTitle('Backup Tracker');
 }
 
 function onOpen() {

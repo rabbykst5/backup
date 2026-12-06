@@ -8,8 +8,8 @@ it does not download files, send Telegram messages, or upload to GitHub itself.
 
 1. Open the Google spreadsheet that should store the tracker.
 2. Select **Extensions → Apps Script**.
-3. Replace the script contents with `Code.gs`, then add an HTML file named
-   `Index` (capital I) and paste in the contents of `index.html`.
+3. Replace the script contents with `Code.gs`. The web UI is hosted by
+   GitHub Pages, so no HTML file is needed in Apps Script.
 4. If this is a standalone Apps Script project, set `SPREADSHEET_ID` near the
    top of `Code.gs` to the spreadsheet ID. For a container-bound script, leave
    it blank.
@@ -27,9 +27,9 @@ saved entries.
 
 ## Use the GitHub Pages site
 
-Use `Index` (capital I) as the Apps Script HTML file name. Keep the GitHub Pages
-entry page named lowercase `index.html`. Its Apps Script URL in the HTML must match
-the current web app deployment. The Apps Script deployment must include the
+Keep the GitHub Pages entry page named lowercase `index.html`. Its Apps Script
+URL in the HTML must match the current web app deployment. The Apps Script
+deployment must include the
 `bridge=1` handler in `Code.gs`; after changing Apps Script code, deploy a new
 version. The site then relays requests to Apps Script, which saves to the
 spreadsheet configured above.
