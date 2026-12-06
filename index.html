@@ -355,25 +355,11 @@
           var hostname = new URL(origin).hostname;
           return hostname === 'script.google.com' ||
             hostname === 'script.googleusercontent.com' ||
-            hostname.endsWith('.script.googleusercontent.com');
+            hostname.endsWith('.script.googleusercontent.com') ||
+            hostname.endsWith('-script.googleusercontent.com');
         } catch (error) {
           return false;
         }
-      }
-      function isBackendFrameSource(source) {
-        if (!backendFrame || !source) return false;
-        var windows = [backendFrame.contentWindow];
-        var visited = [];
-        while (windows.length) {
-          var current = windows.pop();
-          if (current === source) return true;
-          if (visited.indexOf(current) !== -1) continue;
-          visited.push(current);
-          for (var i = 0; i < current.frames.length; i++) {
-            windows.push(current.frames[i]);
-          }
-        }
-        return false;
       }
       function callAppsScript(method, args) {
         if (backendReady && backendWindow && backendOrigin) {
@@ -428,8 +414,7 @@
         });
       }
       function handleBackendMessage(event) {
-        if (!backendFrame || !isAppsScriptOrigin(event.origin) ||
-            !isBackendFrameSource(event.source)) return;
+        if (!backendFrame || !isAppsScriptOrigin(event.origin)) return;
         var message = event.data || {};
         if (message.type === 'backup-tracker:ready') {
           if (backendWindow && event.source !== backendWindow) return;
