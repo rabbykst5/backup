@@ -462,9 +462,9 @@ function createBridgeOutput_() {
     '<script>',
     'var PARENT_ORIGIN=' + JSON.stringify(TRACKER_PARENT_ORIGIN) + ';',
     'var METHODS={getWebAppData:1,getMonthlyReport:1,getBackupEntry:1,saveBackupEntry:1,addWebsite:1,deleteWebsite:1};',
-    'function respond(id,success,value){parent.postMessage({type:"backup-tracker:response",id:id,success:success,value:value},PARENT_ORIGIN);}',
+    'function respond(id,success,value){window.top.postMessage({type:"backup-tracker:response",id:id,success:success,value:value},PARENT_ORIGIN);}',
     'window.addEventListener("message",function(event){',
-    'if(event.source!==parent||event.origin!==PARENT_ORIGIN)return;',
+    'if(event.source!==window.top||event.origin!==PARENT_ORIGIN)return;',
     'var request=event.data||{};',
     'if(request.type!=="backup-tracker:request"||typeof request.id!=="string")return;',
     'if(!METHODS[request.method]||!Array.isArray(request.args)){respond(request.id,false,"Invalid Apps Script request.");return;}',
@@ -472,7 +472,7 @@ function createBridgeOutput_() {
     'runner[request.method].apply(runner,request.args);',
     '}catch(error){respond(request.id,false,error&&error.message?error.message:"Apps Script request failed.");}',
     '});',
-    'parent.postMessage({type:"backup-tracker:ready"},PARENT_ORIGIN);',
+    'window.top.postMessage({type:"backup-tracker:ready"},PARENT_ORIGIN);',
     '</script></body></html>'
   ].join('');
   return HtmlService.createHtmlOutput(html)
