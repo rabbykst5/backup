@@ -4,21 +4,19 @@ var FIRST_DATA_ROW = 10;
 var PREPARED_ROWS = 500;
 var SPREADSHEET_ID = '';
 var TRACKER_PARENT_ORIGIN = 'https://rabbykst5.github.io';
-var TRACKER_HTML_URL = 'https://raw.githubusercontent.com/rabbykst5/backup/main/index.html';
 
 function doGet(e) {
   if (e && e.parameter && e.parameter.bridge === '1') {
     return createBridgeOutput_();
   }
-  var response = UrlFetchApp.fetch(TRACKER_HTML_URL, {
-    muteHttpExceptions: true
-  });
-  var status = response.getResponseCode();
-  if (status !== 200) {
-    throw new Error('Backup Tracker HTML load failed (HTTP ' + status + ').');
-  }
-  return HtmlService.createHtmlOutput(response.getContentText())
-    .setTitle('Backup Tracker');
+  var html = [
+    '<!doctype html><html lang="bn"><head><meta charset="utf-8">',
+    '<meta name="viewport" content="width=device-width, initial-scale=1">',
+    '<title>Backup Tracker</title></head><body>',
+    '<p>Backup Tracker খুলতে <a href="https://rabbykst5.github.io/backup/">এখানে চাপুন</a>।</p>',
+    '</body></html>'
+  ].join('');
+  return HtmlService.createHtmlOutput(html).setTitle('Backup Tracker');
 }
 
 function onOpen() {
